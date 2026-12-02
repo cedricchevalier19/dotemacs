@@ -792,9 +792,14 @@ https://github.com/minad/marginalia
   :bind (("C-c >" . indent-tools-hydra/body))
   :config
   ;; The hydra calls helm-imenu and undo-tree-undo, which are not installed.
-  (defhydra+ indent-tools-hydra ()
-    ("i" consult-imenu)
-    ("_" undo)))
+  ;; `eval' delays expanding `defhydra+' until indent-tools is loaded: the
+  ;; macro needs the hydra's definition, and when hydra is already loaded
+  ;; (e.g. right after installing packages) loading config.el would otherwise
+  ;; expand it eagerly and fail.
+  (eval '(defhydra+ indent-tools-hydra ()
+           ("i" consult-imenu)
+           ("_" undo))
+        t))
 #+END_SRC
 
 *** editor config
