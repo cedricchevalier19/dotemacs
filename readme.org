@@ -1,6 +1,6 @@
 #+TITLE: My Emacs configuration
 #+AUTHOR: Cédric Chevalier
-#+PROPERTY: header-args:emacs-lisp :tangle (print config-el)
+#+PROPERTY: header-args:emacs-lisp :tangle (identity config-el)
 # #+OPTIONS: toc:nil
 
 * My Emacs configuration
@@ -113,7 +113,7 @@ Follow PARA method with org-roam:
   (setq auto-save-file-name-transforms
         `((".*" ,(no-littering-expand-var-file-name "auto-save/") t))))
 
-(customize-set-variable 'load-prefer-newer t) ;; load newer bytecode
+;; `load-prefer-newer' is set in early-init.el.
 ;;;; auto compile
 (use-package auto-compile
   :demand t
@@ -125,13 +125,8 @@ Follow PARA method with org-roam:
 #+END_SRC
 
 #+BEGIN_SRC emacs-lisp
-(setq-default
- auto-save-list-file-name  (expand-file-name "local/auto-save-list"
-                                             user-emacs-directory)
- custom-file  (expand-file-name "local/custom.el"
-                                user-emacs-directory))
-(when (file-exists-p custom-file)
-  (load custom-file t))
+(setq custom-file (expand-file-name "local/custom.el" user-emacs-directory))
+(load custom-file 'noerror 'nomessage)
 #+END_SRC
 
 * Programming
@@ -143,7 +138,8 @@ Follow PARA method with org-roam:
 #+END_SRC
 
 #+BEGIN_SRC emacs-lisp
-(use-package clang-format)
+(use-package clang-format
+  :defer t)
 #+END_SRC
 
 ** Documentation
@@ -161,12 +157,12 @@ https://github.com/jacktasia/dumb-jump
 
 #+BEGIN_SRC emacs-lisp
 (use-package dumb-jump
+  :defer t
   :custom
-  (dump-jump-force-searcher 'rg)
-  (xref-show-definitions-function #'xref-show-definitions-completing-read)
-  :config
-  (add-hook 'xref-backend-functions #'dumb-jump-xref-activate)
-  )
+  (dumb-jump-force-searcher 'rg)
+  :init
+  ;; Append so that eglot (when active) is asked first.
+  (add-hook 'xref-backend-functions #'dumb-jump-xref-activate 90))
 #+END_SRC
 
 
@@ -174,7 +170,7 @@ https://github.com/jacktasia/dumb-jump
 *** Edit
 #+BEGIN_SRC emacs-lisp
 (use-package cmake-mode
-  :mode ("CMakeLists.txt'" "\\.cmake\\'"))
+  :mode ("CMakeLists\\.txt\\'" "\\.cmake\\'"))
 
 (use-package cmake-font-lock
   :after (cmake-mode)
@@ -194,7 +190,7 @@ https://github.com/jacktasia/dumb-jump
 ** Meson
 #+BEGIN_SRC emacs-lisp
 (use-package meson-mode
-  :mode ("meson.build'" "meson_options.txt'"))
+  :mode ("meson\\.build\\'" "meson_options\\.txt\\'"))
 #+END_SRC
 
 ** Git
@@ -209,11 +205,10 @@ https://github.com/jacktasia/dumb-jump
 
 #+BEGIN_SRC emacs-lisp
 (use-package diff-hl
-  :after vc
-  :config
-  (setq diff-hl-draw-borders nil)
-  (setq diff-hl-side 'left)
-  :hook (after-init-hook . global-diff-hl-mode))
+  :custom
+  (diff-hl-draw-borders nil)
+  (diff-hl-side 'left)
+  :hook (after-init . global-diff-hl-mode))
 #+END_SRC
 
 ** Python
@@ -227,8 +222,7 @@ https://github.com/jacktasia/dumb-jump
 ** Yaml
 #+BEGIN_SRC emacs-lisp
 (use-package yaml-mode
-  :init (setq yapfify-executable "yapf3")
-  :mode ("\\.yml\\'" . yaml-mode))
+  :mode ("\\.ya?ml\\'" . yaml-mode))
 #+END_SRC
 
 ** Docker
@@ -237,25 +231,24 @@ https://github.com/jacktasia/dumb-jump
   :bind ("C-c d" . docker))
 
 (use-package dockerfile-mode
-  :mode ("Dockerfile\\'" "\\.dockerfile$"))
+  :mode ("Dockerfile\\'" "\\.dockerfile\\'"))
 #+END_SRC
 ** Markdown
 Needs =pandoc=
 
 #+BEGIN_SRC emacs-lisp
 (use-package markdown-mode
-  :delight "μ "
   :mode ("\\.markdown\\'" "\\.md\\'")
-  :custom (markdown-command "/usr/bin/pandoc"))
+  :custom (markdown-command "pandoc"))
 #+end_src
 
 ** RST
 *** plain
 #+BEGIN_SRC emacs-lisp
 (use-package rst
-  :delight "rst"
-  :mode (("\\.rst$" . rst-mode)
-         ("\\.rest$" . rst-mode)))
+  :ensure nil
+  :mode (("\\.rst\\'" . rst-mode)
+         ("\\.rest\\'" . rst-mode)))
 #+END_SRC
 *** sphinx
 #+BEGIN_SRC emacs-lisp
@@ -290,21 +283,23 @@ rustup component add rust-analyzer
 
 From https://www.bytedude.com/setting-up-rust-support-in-emacs/
 #+BEGIN_SRC emacs-lisp
+(defun my/rust-eglot-tweaks ()
+  "Quieter eglot in Rust buffers only."
+  (when (derived-mode-p 'rust-mode 'rustic-mode)
+    ;; Prevent automatic syntax checking, which was causing lags and stutters.
+    (setq-local eglot-send-changes-idle-time (* 60 60))
+    ;; Disable the doc popups in the minibuffer.
+    (eldoc-mode -1)))
+
 (use-package rustic
   :defer t
+  :custom
+  ;; eglot seems to be the best option right now.
+  (rustic-lsp-client 'eglot)
+  (rustic-format-on-save nil)
+  ;; `rust-analyzer' is found on `exec-path' (rustup puts it in ~/.cargo/bin).
   :config
-  (setq
-   ;; eglot seems to be the best option right now.
-   rustic-lsp-client 'eglot
-   rustic-format-on-save nil
-   ;; Prevent automatic syntax checking, which was causing lags and stutters.
-   eglot-send-changes-idle-time (* 60 60)
-   rustic-analyzer-command '("~/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/rust-analyzer")
-   )
-  ;; Disable the annoying doc popups in the minibuffer.
-  (add-hook 'eglot-managed-mode-hook (lambda () (eldoc-mode -1)))
-  ;;:mode ("\\.rs\\'" "Cargo.toml\\'")
-  )
+  (add-hook 'eglot-managed-mode-hook #'my/rust-eglot-tweaks))
 #+END_SRC
 
 ** Parentheses
@@ -321,23 +316,18 @@ From https://www.bytedude.com/setting-up-rust-support-in-emacs/
   :diminish highlight-parentheses-mode
   :config (global-highlight-parentheses-mode))
 
-(defvar show-paren-delay 0)
-(show-paren-mode t)
+;; `show-paren-mode' is on by default; just make it instant.
+(setq show-paren-delay 0)
 #+END_SRC
 
 ** Pantuml
 #+BEGIN_SRC emacs-lisp
 (use-package plantuml-mode
-  :config
-  (setq org-plantuml-jar-path
-        (expand-file-name "/usr/share/plantuml/plantuml.jar"))
-  (setq plantuml-default-exec-mode 'jar)
-  :mode ("\\.plantuml\\'"))
-#+END_SRC
-
-** Project
-#+BEGIN_SRC emacs-lisp
-(use-package project)
+  :mode ("\\.plantuml\\'")
+  :custom
+  (plantuml-jar-path "/usr/share/plantuml/plantuml.jar")
+  ;; Use the `plantuml' executable when installed (e.g. Homebrew), else the jar.
+  (plantuml-default-exec-mode (if (executable-find "plantuml") 'executable 'jar)))
 #+END_SRC
 
 * Interface
@@ -348,9 +338,26 @@ From https://www.bytedude.com/setting-up-rust-support-in-emacs/
   (load-theme 'twilight-bright t))
 #+END_SRC
 
+** Fonts
+Only applied when the font is installed.
+#+BEGIN_SRC emacs-lisp
+(defun my/set-fonts (&optional _frame)
+  "Use JuliaMono when it is available."
+  (when (display-graphic-p)
+    (when (find-font (font-spec :family "JuliaMono"))
+      (set-face-attribute 'default nil :family "JuliaMono"))
+    (when (find-font (font-spec :family "JuliaMono Aile"))
+      (set-face-attribute 'variable-pitch nil :family "JuliaMono Aile"))))
+
+(my/set-fonts)
+;; Also for frames created later (e.g. emacsclient with a daemon).
+(add-hook 'after-make-frame-functions #'my/set-fonts)
+#+END_SRC
+
 ** Better display for text
 #+BEGIN_SRC emacs-lisp
 (use-package olivetti
+  :defer t
   :diminish
   :config
   (setq olivetti-body-width 0.7)
@@ -361,7 +368,8 @@ From https://www.bytedude.com/setting-up-rust-support-in-emacs/
 ** Which-key
 #+BEGIN_SRC emacs-lisp
 (use-package which-key
-  :commands which-key-mode)
+  :ensure nil ; built in since Emacs 30
+  :hook (after-init . which-key-mode))
 #+END_SRC
 ** Regular expressions
 #+begin_src emacs-lisp
@@ -372,23 +380,23 @@ From https://www.bytedude.com/setting-up-rust-support-in-emacs/
 ** Casual
 #+BEGIN_SRC emacs-lisp
 (use-package casual
-  :after (dired agenda)
-  :config
-  (require 'casual-dired)
-  (require 'casual-agenda)
-  :bind (
-	 :map dired-mode-map
-         ("C-o" . #'casual-dired-tmenu)
-         ("s" . #'casual-dired-sort-by-tmenu)
-	 :map org-agenda-mode-map
-	 ("C-o" . #'casual-agenda-tmenu)
-	 ("M-J" . #'org-agenda-clock-goto)))
+  :defer t
+  :init
+  ;; The menus are autoloaded: bind them as soon as each mode's map exists.
+  (with-eval-after-load 'dired
+    (keymap-set dired-mode-map "C-o" #'casual-dired-tmenu)
+    (keymap-set dired-mode-map "s" #'casual-dired-sort-by-tmenu))
+  (with-eval-after-load 'org-agenda
+    (keymap-set org-agenda-mode-map "C-o" #'casual-agenda-tmenu)
+    (keymap-set org-agenda-mode-map "M-J" #'org-agenda-clock-goto)))
 #+END_SRC
 
 ** Multiple-cursors
 #+BEGIN_SRC emacs-lisp
+;; "C-c m" is taken by `consult-mode-command', which silently overrode the
+;; old "C-c m c" binding; use the key suggested by multiple-cursors instead.
 (use-package multiple-cursors
-  :bind (("C-C m c" . mc/edit-lines)))
+  :bind (("C-S-c C-S-c" . mc/edit-lines)))
 #+END_SRC
 
 ** Dimmer
@@ -399,10 +407,9 @@ https://github.com/gonewest818/dimmer.el
   :custom
   (dimmer-adjustment-mode :background)
   (dimmer-fraction 0.1)
-  (dimmer-configure-company-box)
+  :config
   (dimmer-configure-which-key)
   (dimmer-configure-magit)
-  :config
   (dimmer-mode))
 #+END_SRC
 
@@ -414,59 +421,55 @@ Note:
 (use-package dired
   :ensure nil
   :config
-  (when (string= system-type "darwin")
+  (when (eq system-type 'darwin)
     (setq dired-use-ls-dired nil)))
 #+END_SRC
 
 * Dashboard
 #+BEGIN_SRC emacs-lisp
 (use-package all-the-icons
-  :if (display-graphic-p))
+  :if (display-graphic-p)
+  :defer t)
 
 (use-package dashboard
-  :after all-the-icons
-  :init
-  (dashboard-setup-startup-hook)
+  :demand t
+  :custom
+  (dashboard-banner-logo-title "Welcome to Emacs")
+  (dashboard-startup-banner 'logo)
+  (dashboard-set-init-info t)
+  (dashboard-set-heading-icons t)
+  (dashboard-set-file-icons t)
+  (dashboard-items '((recents . 5)
+                     (agenda  . 5)
+                     (custom)))
   :config
-  ;; Dashboard requirements.
-  (use-package page-break-lines)
-  (use-package all-the-icons)
-  ;; Dashboard configuration.
-  (setq dashboard-banner-logo-title "Welcome to Emacs")
-  (setq dashboard-startup-banner 'logo)
-  (setq dashboard-items '((recents   . 5)
-                          (agenda    . 5)))
-  (setq dashboard-set-init-info t)
-  (setq dashboard-set-heading-icons t)
-  (setq dashboard-set-file-icons t)
+  ;; A centered date and clock, refreshed every 20 seconds while visible.
+  (defun my/dashboard-center (str)
+    "Return STR padded to be centered in the selected window."
+    (concat (make-string (max 0 (/ (- (window-body-width) (string-width str)) 2)) ?\s)
+            str))
 
-  ;; adds a clock
-  (defun dashboard-insert-custom (list-size)
-    (defun string-centralized (str)
-      (let* ((indent
-              (concat "%"
-                      (number-to-string
-                       (/ (- (window-body-width) (string-width str)) 2))
-                      "s"))
-             (str (concat indent str indent)))
-        (format str " " " ")))
+  (defun my/dashboard-insert-clock (_list-size)
+    (let ((face '(:weight bold :foreground "#6c4c7b")))
+      (insert (propertize (my/dashboard-center (format-time-string "%a %d %b %Y")) 'font-lock-face face))
+      (newline)
+      (insert (propertize (my/dashboard-center (format-time-string "%H:%M")) 'font-lock-face face))))
 
-    (insert (propertize (string-centralized (format-time-string "%a %d %b %Y" (current-time))) 'font-lock-face '('bold :foreground "#6c4c7b")))
-    (newline)
-    (insert (propertize (string-centralized (format-time-string "%H:%M" (current-time))) 'font-lock-face '('bold :foreground "#6c4c7b"))))
+  (add-to-list 'dashboard-item-generators '(custom . my/dashboard-insert-clock))
 
-  (add-to-list 'dashboard-item-generators  '(custom . dashboard-insert-custom))
-  (add-to-list 'dashboard-items '(custom) t)
+  (defvar my/dashboard-timer nil)
+  (defun my/dashboard-schedule-refresh ()
+    (when (timerp my/dashboard-timer)
+      (cancel-timer my/dashboard-timer))
+    (setq my/dashboard-timer
+          (run-at-time 20 nil
+                       (lambda ()
+                         (setq my/dashboard-timer nil)
+                         (when (string= (buffer-name (window-buffer)) dashboard-buffer-name)
+                           (dashboard-refresh-buffer))))))
+  (add-hook 'dashboard-mode-hook #'my/dashboard-schedule-refresh)
 
-  (defun test-dashboard () (setq *my-timer* (run-at-time "20 sec" nil #'(lambda ()
-                                                                          (when *my-timer*
-                                                                            (cancel-timer *my-timer*)
-                                                                            (setq *my-timer* nil))
-                                                                          (when (string=
-                                                                                 (buffer-name (window-buffer))
-                                                                                 "*dashboard*")
-                                                                            (dashboard-refresh-buffer))))))
-  (add-hook 'dashboard-mode-hook #'test-dashboard))
+  (dashboard-setup-startup-hook))
 #+END_SRC
 
 * Features
@@ -494,7 +497,6 @@ https://github.com/minad/consult
          ("C-M-#" . consult-register)
          ;; Other custom bindings
          ("M-y" . consult-yank-pop)                ;; orig. yank-pop
-         ("<help> a" . consult-apropos)            ;; orig. apropos-command
          ;; M-g bindings (goto-map)
          ("M-g e" . consult-compile-error)
          ("M-g f" . consult-flymake)               ;; Alternative: consult-flycheck
@@ -513,7 +515,6 @@ https://github.com/minad/consult
          ("M-s r" . consult-ripgrep)
          ("M-s l" . consult-line)
          ("M-s L" . consult-line-multi)
-         ("M-s m" . consult-multi-occur)
          ("M-s k" . consult-keep-lines)
          ("M-s u" . consult-focus-lines)
          ;; Isearch integration
@@ -595,20 +596,14 @@ https://github.com/minad/consult
   :bind (("C-x C-d" . consult-dir)
          :map minibuffer-local-completion-map
          ("C-x C-d" . consult-dir)
-         ("C-x C-j" . consult-dir-jump-file)
-         :map selectrum-minibuffer-map
-         ("C-x C-d" . consult-dir)
          ("C-x C-j" . consult-dir-jump-file)))
 
-(use-package consult-eglot)
+(use-package consult-eglot
+  :after eglot
+  :commands consult-eglot-symbols)
 
 (use-package consult-org-roam
   :after org-roam
-  :defer t
-  :init
-  (require 'consult-org-roam)
-  ;; Activate the minor mode
-  (consult-org-roam-mode 1)
   :custom
   ;; Use `ripgrep' for searching with `consult-org-roam-search'
   (consult-org-roam-grep-func #'consult-ripgrep)
@@ -618,6 +613,7 @@ https://github.com/minad/consult
   ;; in consult-buffer (and not down at the bottom)
   (consult-org-roam-buffer-after-buffers t)
   :config
+  (consult-org-roam-mode 1)
   ;; Eventually suppress previewing for certain functions
   (consult-customize
    consult-org-roam-forward-links
@@ -696,22 +692,25 @@ https://github.com/minad/marginalia
 
 ;; Persist history over Emacs restarts. Vertico sorts by history position.
 (use-package savehist
+  :ensure nil
   :init
   (savehist-mode))
 
 ;; A few more useful configurations...
 (use-package emacs
+  :ensure nil
   :init
   ;; Add prompt indicator to `completing-read-multiple'.
-  ;; We display [CRM<separator>], e.g., [CRM,] if the separator is a comma.
-  (defun crm-indicator (args)
-    (cons (format "[CRM%s] %s"
-                  (replace-regexp-in-string
-                   "\\`\\[.*?]\\*\\|\\[.*?]\\*\\'" ""
-                   crm-separator)
-                  (car args))
-          (cdr args)))
-  (advice-add #'completing-read-multiple :filter-args #'crm-indicator)
+  ;; Emacs 31 does this natively (`crm-prompt').
+  (when (< emacs-major-version 31)
+    (defun crm-indicator (args)
+      (cons (format "[CRM%s] %s"
+                    (replace-regexp-in-string
+                     "\\`\\[.*?]\\*\\|\\[.*?]\\*\\'" ""
+                     crm-separator)
+                    (car args))
+            (cdr args)))
+    (advice-add #'completing-read-multiple :filter-args #'crm-indicator))
 
   ;; Do not allow the cursor in the minibuffer prompt
   (setq minibuffer-prompt-properties
@@ -793,15 +792,13 @@ https://github.com/minad/marginalia
 *** Core
 #+BEGIN_SRC emacs-lisp
 (use-package eglot
+  :ensure nil
+  :defer t
+  ;; Completion styles for eglot are set with orderless above.
+  :hook ((c-mode c++-mode c-ts-mode c++-ts-mode) . eglot-ensure)
   :init
-  (setq exec-path (append '("~/opt/lsp-tools/bin") exec-path))
-  ;; Option 1: Specify explicitly to use Orderless for Eglot
-  (setq completion-category-overrides '((eglot (styles orderless))))
-  :config
-  (add-hook 'c-mode-hook 'eglot-ensure)
-  (add-hook 'c++-mode-hook 'eglot-ensure)
-  (setq completion-category-defaults nil)
-  )
+  ;; Language servers installed by lsp-servers.sh
+  (add-to-list 'exec-path (expand-file-name "~/opt/lsp-tools/bin")))
 #+END_SRC
 
 *** debugger
@@ -814,7 +811,7 @@ https://github.com/minad/marginalia
 ** Flycheck
 #+BEGIN_SRC emacs-lisp
 (use-package flycheck
-  :init (global-flycheck-mode))
+  :hook (after-init . global-flycheck-mode))
 #+END_SRC
 
 ** Jinx
@@ -831,12 +828,14 @@ brew install enchant
 #+BEGIN_SRC emacs-lisp
 (use-package jinx
   :hook (emacs-startup . global-jinx-mode)
-  :custom
+  :bind (("M-$" . jinx-correct)
+         ("C-M-$" . jinx-languages))
+  :config
+  ;; Show jinx suggestions in a grid.
+  (require 'vertico-multiform)
   (add-to-list 'vertico-multiform-categories
                '(jinx grid (vertico-grid-annotate . 20)))
-  (vertico-multiform-mode 1)
-  :bind (("M-$" . jinx-correct)
-         ("C-M-$" . jinx-languages)))
+  (vertico-multiform-mode 1))
 #+END_SRC
 
 
@@ -844,22 +843,16 @@ brew install enchant
 ** Main config
 #+BEGIN_SRC emacs-lisp
 (use-package org
-  :mode (("\\.org$" . org-mode)
-         ("\\.org.draft$" . org-mode))
+  :mode (("\\.org\\'" . org-mode)
+         ("\\.org\\.draft\\'" . org-mode))
 
   :config
-  (setq org-latex-logfiles-extensions
-        '("acn" "ind" "ilg" "ist" "glo" "tex" "synctex.gz"))
+  (require 'org-inlinetask)
 
   :custom
-  (require 'org-inlinetask)
-            ;;;;;;; Files
-  ;; setup archive directory in current folder
-            ;;;;;;; Org source
   (org-ctrl-k-protect-subtree 'error)
   (org-startup-indented t)
   (org-catch-invisible-edits 'smart)
-            ;;;;;;; Structure and Appearance
   (org-display-remote-inline-images 'cache)
   (org-insert-heading-respect-content t)
   (org-list-allow-alphabetical t)
@@ -868,9 +861,6 @@ brew install enchant
   (org-use-speed-commands t)
   (org-yank-folded-subtrees t)
   (org-yank-adjusted-subtrees t)
-  (org-blank-before-new-entry
-   '((heading . auto)
-     (plain-list-item . auto)))
 
   :bind
   (("C-c a" . org-agenda)
@@ -891,13 +881,13 @@ brew install enchant
 
 #+BEGIN_SRC emacs-lisp
 (with-eval-after-load 'org
-  (setq org-use-speed-commands t
-        org-special-ctrl-a/e t
+  (setq org-special-ctrl-a/e t
         org-special-ctrl-k t
         org-todo-keywords '((sequence "TODO(t)" "NEXT(n)" "INPROGRESS(p)" "|" "DONE(d!)" "CANCELED(c@/!)")
                             (sequence "WAITING(w@/!)" "SOMEDAY(s)" "|" "CANCELED(c@/!)" "MEETING(m)")
                             (sequence "IDEA(i)" "|" "CANCELED(c@/!)"))
-        org-todo-state-tags-triggers '(("CANCELLED" ("CANCELLED" . t))
+        ;; The state is spelled CANCELED (see `org-todo-keywords'); the tag stays CANCELLED.
+        org-todo-state-tags-triggers '(("CANCELED" ("CANCELLED" . t))
                                        ("WAITING" ("WAITING" . t))
                                        (done ("WAITING"))
                                        ("TODO" ("WAITING") ("CANCELLED"))
@@ -925,7 +915,6 @@ brew install enchant
         org-ellipsis " ⤵"
         org-archive-location (concat org-completed-dir "/%s::datetree/")
         org-use-property-inheritance t
-        org-priority 67
         org-priority-faces '((?A . "#ff2600")
                              (?B . "#ff5900")
                              (?C . "#ff9200")
@@ -933,8 +922,7 @@ brew install enchant
         org-global-properties (quote (("EFFORT_ALL" . "0:15 0:30 0:45 1:00 2:00 3:00 4:00 5:00 6:00 0:00")
                                       ("STYLE_ALL" . "habit")))
         org-blank-before-new-entry '((heading . t)
-                                     (plain-list-item . nil)))
-  )
+                                     (plain-list-item . nil))))
 #+END_SRC
 
 *** Org-agenda
@@ -1023,20 +1011,20 @@ https://www.reddit.com/r/emacs/comments/8toivy/tip_how_to_manage_your_contacts_w
 (use-package org-contacts
   :after org
   :config
-  (if (file-exists-p org-friends-file)
-      (add-to-list 'org-contacts-files org-friends-file))
-  (if (file-exists-p org-people-file)
-      (add-to-list 'org-contacts-files org-people-file))
-  )
+  (dolist (file (list org-friends-file org-people-file))
+    (when (file-exists-p file)
+      (add-to-list 'org-contacts-files file))))
 #+END_SRC
 
 *** Calendar and holidays
 #+BEGIN_SRC emacs-lisp
 (use-package calendar
+  :ensure nil
+  :defer t
   :custom
   (diary-file (expand-file-name "diary" user-emacs-directory))
   (calendar-mark-holidays-flag t)
-  (calendar-mark-diary-entries-flag t)
+  (calendar-mark-diary-entries-flag nil)
   (calendar-date-style 'iso))
 #+END_SRC
 
@@ -1044,7 +1032,7 @@ French holidays, from https://irfu.cea.fr/Pisp/vianney.lebouteiller/emacs.html
 
 #+BEGIN_SRC emacs-lisp
 ;;French holidays
-(setq french-holiday
+(defconst french-holiday
       '((holiday-fixed 1 1 "Jour de l'an")
         (holiday-fixed 5 8 "Victoire 45")
         (holiday-fixed 7 14 "Fête nationale")
@@ -1078,10 +1066,10 @@ French holidays, from https://irfu.cea.fr/Pisp/vianney.lebouteiller/emacs.html
               (car (car (holiday-float 6 0 1 nil)))
             ;; -> Dernier dimanche de mai sinon
             (car (car (holiday-float 5 0 -1 nil))))
-         "Fête des mères")))
+         "Fête des mères"))
+  "French holidays and celebrations.")
 
-(setq calendar-holidays (append french-holiday)
-      calendar-mark-diary-entries-flag nil) ;calendar-mark-holidays-flag t
+(setq calendar-holidays french-holiday)
 #+END_SRC
 
 *** Org-babel
@@ -1104,7 +1092,9 @@ French holidays, from https://irfu.cea.fr/Pisp/vianney.lebouteiller/emacs.html
                                  (shell . t)
                                  ))
   (setq org-ditaa-jar-path "/usr/bin/ditaa")
-  )
+  (setq org-plantuml-jar-path "/usr/share/plantuml/plantuml.jar")
+  (when (executable-find "plantuml")
+    (setq org-plantuml-exec-mode 'plantuml)))
 #+END_SRC
 
 *** Org-Latex
@@ -1112,7 +1102,7 @@ French holidays, from https://irfu.cea.fr/Pisp/vianney.lebouteiller/emacs.html
 (with-eval-after-load 'ox-latex
   (require 'ox-beamer)
   (setq org-latex-hyperref-template nil)
-  (setq org-latex-listings 'minted)
+  (setq org-latex-src-block-backend 'minted)
   (setq org-latex-minted-options
 	'(("mathescape" "true")
 	  ("escapeinside" "@@")
@@ -1172,10 +1162,9 @@ French holidays, from https://irfu.cea.fr/Pisp/vianney.lebouteiller/emacs.html
                                          process))
                 org-latex-compiler compiler))
       (error "%s not in `org-latex-compilers'" compiler)))
+  ;; Files removed after export (aux/log files are kept on purpose).
   (setq org-latex-logfiles-extensions
-        (append org-latex-logfiles-extensions
-                '("acn" "ind" "ilg" "ist" "glo" "tex" "synctex.gz")))
-  )
+        '("acn" "ind" "ilg" "ist" "glo" "tex" "synctex.gz")))
 #+END_SRC
 
 # #+BEGIN_SRC emacs-lisp
@@ -1203,23 +1192,13 @@ This package is quite slow to load, force defer.
   :defer t)
 #+END_SRC
 
-#+BEGIN_SRC emacs-lisp
-(use-package orgit-forge
-  :after org forge)
-#+END_SRC
-
 *** Org-modern
 #+BEGIN_SRC emacs-lisp
 (use-package org-modern
-  :after org
-  :defer t
-  :custom
-  ;; Choose some fonts
-  (set-face-attribute 'default nil :family "JuliaMono")
-  (set-face-attribute 'variable-pitch nil :family "JuliaMono Aile")
-  (set-face-attribute 'org-modern-symbol nil :family "JuliaMono")
-  ;; :if window-system
-  :hook (org-mode . org-modern-mode))
+  :hook (org-mode . org-modern-mode)
+  :config
+  (when (find-font (font-spec :family "JuliaMono"))
+    (set-face-attribute 'org-modern-symbol nil :family "JuliaMono")))
 #+END_SRC
 
 *** Org-sidebar
@@ -1237,7 +1216,7 @@ Useful for =org-collector=
 #+BEGIN_SRC emacs-lisp
 (use-package org-contrib
   :after org
-  :custom
+  :config
   (require 'org-collector))
 #+END_SRC
 
@@ -1367,10 +1346,12 @@ From https://systemcrafters.net/build-a-second-brain-in-emacs/capturing-notes-ef
 
 #+BEGIN_SRC emacs-lisp :lexical t
 (use-package org-roam
-  :after org
   :if (file-directory-p org-roam-directory)
+  :defer t
   :init
-  (setq org-roam-v2-ack t)
+  ;; Key bindings work right away (autoloads); org-roam itself loads with
+  ;; org, so the DB autosync and the DONE->daily hook below are active.
+  (with-eval-after-load 'org (require 'org-roam))
   :custom
   (org-roam-capture-templates
    '(("d" "default" plain "%?"
@@ -1407,12 +1388,9 @@ From https://systemcrafters.net/build-a-second-brain-in-emacs/capturing-notes-ef
 			(interactive)
 			(org-roam-capture nil "i")))
          ("C-c n T" . org-roam-dailies-capture-today)
-         ("C-c n d" . org-roam-dailies-goto-today)
          :map org-mode-map
-         ("C-M-i" . completion-at-point)
-         :map org-roam-dailies-map
-         ("Y" . org-roam-dailies-capture-yesterday)
-         ("T" . org-roam-dailies-capture-tomorrow))
+         ("C-M-i" . completion-at-point))
+  ;; "C-c n d d" goes to today; Y/T capture yesterday/tomorrow.
   :bind-keymap
   ("C-c n d" . org-roam-dailies-map)
   :config
@@ -1439,17 +1417,17 @@ From https://systemcrafters.net/build-a-second-brain-in-emacs/capturing-notes-ef
                      (file-truename (buffer-file-name)))
 	(org-refile nil nil (list "Tasks" today-file nil pos)))))
 
-  (add-to-list 'org-after-todo-state-change-hook
-	       (lambda ()
-		 (when (equal org-state "DONE")
-                   (my/org-roam-copy-todo-to-today))))
-  )
+  (defun my/org-roam-copy-done-to-today ()
+    (when (equal org-state "DONE")
+      (my/org-roam-copy-todo-to-today)))
+  (add-hook 'org-after-todo-state-change-hook #'my/org-roam-copy-done-to-today))
 #+END_SRC
 
 
 #+BEGIN_SRC emacs-lisp
 (use-package org-roam-ui
   :after org-roam
+  :commands org-roam-ui-mode
   ;;         normally we'd recommend hooking orui after org-roam, but since org-roam does not have
   ;;         a hookable mode anymore, you're advised to pick something yourself
   ;;         if you don't care about startup time, use
@@ -1466,7 +1444,6 @@ copy and paste with style
 #+BEGIN_SRC emacs-lisp
 (use-package org-rich-yank
   :after org
-  :ensure t
   :demand t
   :bind (:map org-mode-map
               ("C-M-y" . org-rich-yank)))
@@ -1476,7 +1453,8 @@ copy and paste with style
 Follow http://www.mkbehr.com/posts/a-research-workflow-with-zotero-and-org-mode/
 #+BEGIN_SRC emacs-lisp
 ;; (use-package org-noter)
-(use-package zotxt)
+(use-package zotxt
+  :defer t)
 #+END_SRC
 
 

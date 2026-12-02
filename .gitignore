@@ -17,3 +17,6 @@ elpa/
 org-roam.db
 var/
 local/
+
+# Generated from readme.org
+config.el
