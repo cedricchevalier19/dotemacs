@@ -1,25 +1,28 @@
-;;; package -- Summary
+;;; init.el --- Initialize Emacs from readme.org  -*- lexical-binding: t -*-
+
 ;;; Commentary:
-;;; init Emacs --  Initialize Emacs for declarative configuration
+;; The configuration lives in readme.org and is tangled to config.el.
+;; config.el is regenerated whenever readme.org is newer.
 
 ;;; Code:
-
-;; Don't attempt to find/apply special file handlers to files loaded during
-;; startup.
-
 
 (defconst config-org (locate-user-emacs-file "readme.org"))
 (defconst config-el (locate-user-emacs-file "config.el"))
 (defconst config-email-el (locate-user-emacs-file "local/email.el"))
 
-(unless (file-exists-p config-el)
+(when (or (not (file-exists-p config-el))
+          (file-newer-than-file-p config-org config-el))
   (require 'org)
-  (org-babel-tangle-file config-org config-el "emacs-lisp"))
+  (require 'ob-tangle)
+  ;; readme.org has an `eval' local variable (tangle on save): don't let its
+  ;; safety prompt block startup.
+  (let ((enable-local-variables :safe))
+    (org-babel-tangle-file config-org config-el "emacs-lisp")))
 
-(load-file config-el)
+(load config-el nil 'nomessage)
 
-(if (file-exists-p config-email-el)
-    (load-file config-email-el))
+(when (file-exists-p config-email-el)
+  (load config-email-el nil 'nomessage))
 
 (provide 'init)
 ;;; init.el ends here
