@@ -994,13 +994,13 @@ brew install enchant
 		      (:name "Scheduled earlier"
 			     :scheduled past)))))))))
   :config
-  (setq org-agenda-files (cons org-projects-dir '()))
-  (if (file-exists-p org-inbox-file)
-      (add-to-list 'org-agenda-files org-inbox-file))
-  (if (file-exists-p org-icalendar-file)
-      (add-to-list 'org-agenda-files org-icalendar-file))
-  (if (file-directory-p org-home-projects-dir)
-      (add-to-list 'org-agenda-files org-home-projects-dir))
+  ;; Only existing files: a missing one makes org prompt "[R]emove from list
+  ;; or [A]bort?", which blocks startup when the dashboard builds its agenda.
+  (setq org-agenda-files
+        (seq-filter #'file-exists-p
+                    (list org-projects-dir org-home-projects-dir
+                          org-inbox-file org-icalendar-file)))
+  (setq org-agenda-skip-unavailable-files t)
   (org-super-agenda-mode))
 #+END_SRC
 
