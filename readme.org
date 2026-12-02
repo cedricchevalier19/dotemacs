@@ -94,6 +94,20 @@ Follow PARA method with org-roam:
   "Directory of completed project files.")
 #+END_SRC
 
+External tools live in different places on macOS (Homebrew) and Linux.
+#+BEGIN_SRC emacs-lisp
+(defun my/first-existing-file (&rest files)
+  "Return the first of FILES that exists, or the first one if none does."
+  (or (seq-find #'file-exists-p (mapcar #'expand-file-name files))
+      (car files)))
+
+(defconst my/plantuml-jar
+  (my/first-existing-file "/usr/share/plantuml/plantuml.jar"
+                          "/opt/homebrew/opt/plantuml/libexec/plantuml.jar"
+                          "/usr/local/opt/plantuml/libexec/plantuml.jar")
+  "PlantUML jar, used when there is no `plantuml' executable.")
+#+END_SRC
+
 * Generic
 
 #+BEGIN_SRC emacs-lisp
@@ -212,12 +226,8 @@ https://github.com/jacktasia/dumb-jump
 #+END_SRC
 
 ** Python
-#+BEGIN_SRC emacs-lisp
-(use-package python-black
-  :demand t
-  :after python
-  :hook (python-mode . python-black-on-save-mode))
-#+END_SRC
+Formatting on save is done by =apheleia= (see above), which runs =black= for
+=python-mode= and =python-ts-mode=. Needs =black= on the =PATH=.
 
 ** Yaml
 #+BEGIN_SRC emacs-lisp
@@ -325,7 +335,7 @@ From https://www.bytedude.com/setting-up-rust-support-in-emacs/
 (use-package plantuml-mode
   :mode ("\\.plantuml\\'")
   :custom
-  (plantuml-jar-path "/usr/share/plantuml/plantuml.jar")
+  (plantuml-jar-path my/plantuml-jar)
   ;; Use the `plantuml' executable when installed (e.g. Homebrew), else the jar.
   (plantuml-default-exec-mode (if (executable-find "plantuml") 'executable 'jar)))
 #+END_SRC
@@ -622,7 +632,8 @@ https://github.com/minad/consult
   ;; Define some convenient keybindings as an addition
   ("C-c n e" . consult-org-roam-file-find)
   ("C-c n b" . consult-org-roam-backlinks)
-  ("C-c n l" . consult-org-roam-forward-links)
+  ;; "C-c n l" stays `org-roam-buffer-toggle'
+  ("C-c n L" . consult-org-roam-forward-links)
   ("C-c n r" . consult-org-roam-search))
 #+END_SRC
 
@@ -778,7 +789,12 @@ https://github.com/minad/marginalia
 *** Indent
 #+BEGIN_SRC emacs-lisp
 (use-package indent-tools
-  :bind (("C-C >" .'indent-tools-hydra/body)))
+  :bind (("C-c >" . indent-tools-hydra/body))
+  :config
+  ;; The hydra calls helm-imenu and undo-tree-undo, which are not installed.
+  (defhydra+ indent-tools-hydra ()
+    ("i" consult-imenu)
+    ("_" undo)))
 #+END_SRC
 
 *** editor config
@@ -811,7 +827,16 @@ https://github.com/minad/marginalia
 ** Flycheck
 #+BEGIN_SRC emacs-lisp
 (use-package flycheck
-  :hook (after-init . global-flycheck-mode))
+  :hook (after-init . global-flycheck-mode)
+  :config
+  ;; eglot reports through flymake: don't run both checkers in its buffers.
+  (defun my/flycheck-off-under-eglot ()
+    (if (eglot-managed-p)
+        (when (bound-and-true-p flycheck-mode)
+          (flycheck-mode -1))
+      (when global-flycheck-mode
+        (flycheck-mode-on-safe))))
+  (add-hook 'eglot-managed-mode-hook #'my/flycheck-off-under-eglot))
 #+END_SRC
 
 ** Jinx
@@ -1091,8 +1116,14 @@ French holidays, from https://irfu.cea.fr/Pisp/vianney.lebouteiller/emacs.html
                                  (python . t)
                                  (shell . t)
                                  ))
-  (setq org-ditaa-jar-path "/usr/bin/ditaa")
-  (setq org-plantuml-jar-path "/usr/share/plantuml/plantuml.jar")
+  ;; Prefer the executables (Homebrew or distro packages) over jars.
+  (if (executable-find "ditaa")
+      (setq org-ditaa-default-exec-mode 'ditaa)
+    (setq org-ditaa-jar-path
+          (my/first-existing-file "/usr/share/ditaa/ditaa.jar"
+                                  "/usr/share/java/ditaa.jar"
+                                  org-ditaa-jar-path)))
+  (setq org-plantuml-jar-path my/plantuml-jar)
   (when (executable-find "plantuml")
     (setq org-plantuml-exec-mode 'plantuml)))
 #+END_SRC
@@ -1228,7 +1259,9 @@ Useful for =org-collector=
   :after org
   :defer t
   :config
-  (setq ob-mermaid-cli-path "~/opt/node_modules/.bin/mmdc"))
+  (setq ob-mermaid-cli-path
+        (or (executable-find "mmdc")
+            (expand-file-name "~/opt/node_modules/.bin/mmdc"))))
 #+END_SRC
 
 *** gnuplot
@@ -1309,7 +1342,9 @@ Useful for =org-collector=
 (use-package citar
   :if (file-exists-p org-roam-bibfile)
   :bind (("C-c n o" . citar-open)
-         ("C-c r" . citar-insert-citation)
+         ;; "C-c r" stays `org-refile'; in Org, C-c C-x @ also inserts
+         ;; citations through citar.
+         ("C-c n c" . citar-insert-citation)
          :map minibuffer-local-map
          ("M-b" . citar-insert-preset))
   :custom
