@@ -1,0 +1,43 @@
+# My Emacs configuration
+
+Configuration for Emacs 31, built with `package.el` and `use-package`.
+
+## Layout
+
+- `early-init.el`: startup tuning (garbage collection, file-name handlers),
+  frame settings, and native-compilation warnings.
+- `init.el`: the whole configuration. Sections are outline headings (`;;;`,
+  `;;;;`, ...): turn on `outline-minor-mode` to fold them, and use
+  `consult-outline` or `consult-imenu` to jump between them.
+- `local/`: machine-specific files that are not in git: `custom.el` (written
+  by Customize) and an optional `email.el`.
+- `lsp-servers.sh`: installs the language servers eglot uses into
+  `~/opt/lsp-tools`.
+
+Packages install themselves on first start.
+
+## Inspired by
+
+- https://github.com/caiohcs/my-emacs/
+- https://github.com/jchaffin/.emacs.d
+- http://pragmaticemacs.com
+- https://protesilaos.com/dotemacs
+- https://vincent.demeester.fr/articles/my_organizational_workflow.html
+- https://gitlab.com/howardabrams/spacemacs.d/blob/master/elisp/boxes.el
+- http://doc.norang.ca/org-mode.html
+
+## Packages to look at
+
+From https://github.com/jwiegley/dot-emacs/blob/master/init.org:
+
+- https://github.com/sshaw/copy-as-format
+- ediff and ediff-keep
+- magit-todos
+- org-ql
+- https://github.com/nobiot/org-remark
+- https://orgmode.org/worg/org-contrib/gsoc2012/student-projects/org-sync/tutorial/index.html
+- https://github.com/nobiot/org-transclusion
+- ox-md
+- org-config
+- https://github.com/charignon/github-review
+- https://github.com/wandersoncferreira/code-review

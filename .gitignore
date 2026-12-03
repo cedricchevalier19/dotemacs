@@ -8,7 +8,6 @@ forge-database.sqlite
 .lsp-session*
 
 # We generate these files/directories
-readme.el
 straight/
 transient/
 url/
@@ -18,5 +17,3 @@ org-roam.db
 var/
 local/
 
-# Generated from readme.org
-config.el
