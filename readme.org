@@ -134,8 +134,13 @@ External tools live in different places on macOS (Homebrew) and Linux.
   :init
   (auto-compile-on-load-mode))
 
-(use-package diminish
-  :defer t)
+#+END_SRC
+
+Hide noisy minor-mode lighters with the Emacs 31 built-in instead of the
+=diminish= package: they are collapsed into a single indicator.
+#+BEGIN_SRC emacs-lisp
+(setq mode-line-collapse-minor-modes
+      '(smartparens-mode highlight-parentheses-mode olivetti-mode))
 #+END_SRC
 
 #+BEGIN_SRC emacs-lisp
@@ -148,6 +153,9 @@ External tools live in different places on macOS (Homebrew) and Linux.
 #+BEGIN_SRC emacs-lisp
 (use-package apheleia
   :config
+  ;; Python: sort imports and format with ruff instead of black.
+  (dolist (mode '(python-mode python-ts-mode))
+    (setf (alist-get mode apheleia-mode-alist) '(ruff-isort ruff)))
   (apheleia-global-mode +1))
 #+END_SRC
 
@@ -226,8 +234,22 @@ https://github.com/jacktasia/dumb-jump
 #+END_SRC
 
 ** Python
-Formatting on save is done by =apheleia= (see above), which runs =black= for
-=python-mode= and =python-ts-mode=. Needs =black= on the =PATH=.
+Formatting on save is done by =apheleia= (see above), which runs =ruff= to
+sort imports and format =python-mode= and =python-ts-mode= buffers. Needs
+=ruff= on the =PATH=.
+
+Flymake checks Python with =ruff= when it is installed (the built-in default
+is =pyflakes=).
+#+BEGIN_SRC emacs-lisp
+(use-package python
+  :ensure nil
+  :defer t
+  :config
+  (when (executable-find "ruff")
+    (setq python-flymake-command
+          '("ruff" "check" "--output-format" "concise" "--quiet"
+            "--exit-zero" "--stdin-filename" "stdin" "-"))))
+#+END_SRC
 
 ** Yaml
 #+BEGIN_SRC emacs-lisp
@@ -315,7 +337,6 @@ From https://www.bytedude.com/setting-up-rust-support-in-emacs/
 ** Parentheses
 #+BEGIN_SRC emacs-lisp
 (use-package smartparens
-  :diminish smartparens-mode
   :config
   (smartparens-global-mode)
   ;; (sp-local-pair 'org-mode "*" "*")
@@ -323,7 +344,6 @@ From https://www.bytedude.com/setting-up-rust-support-in-emacs/
   )
 
 (use-package highlight-parentheses
-  :diminish highlight-parentheses-mode
   :config (global-highlight-parentheses-mode))
 
 ;; `show-paren-mode' is on by default; just make it instant.
@@ -368,7 +388,6 @@ Only applied when the font is installed.
 #+BEGIN_SRC emacs-lisp
 (use-package olivetti
   :defer t
-  :diminish
   :config
   (setq olivetti-body-width 0.7)
   (setq olivetti-minimum-body-width 80)
@@ -437,9 +456,16 @@ Note:
 
 * Dashboard
 #+BEGIN_SRC emacs-lisp
-(use-package all-the-icons
-  :if (display-graphic-p)
-  :defer t)
+;; nerd-icons needs a Nerd Font (all-the-icons needed its own fonts, which
+;; were not installed, so the dashboard icons could not display).
+(use-package nerd-icons
+  :defer t
+  :config
+  (let ((family (seq-find (lambda (f) (find-font (font-spec :family f)))
+                          '("Symbols Nerd Font Mono" "FiraCode Nerd Font Mono"
+                            "Cousine Nerd Font Mono"))))
+    (when family
+      (setq nerd-icons-font-family family))))
 
 (use-package dashboard
   :demand t
@@ -447,6 +473,7 @@ Note:
   (dashboard-banner-logo-title "Welcome to Emacs")
   (dashboard-startup-banner 'logo)
   (dashboard-set-init-info t)
+  (dashboard-icon-type 'nerd-icons)
   (dashboard-set-heading-icons t)
   (dashboard-set-file-icons t)
   (dashboard-items '((recents . 5)
@@ -509,7 +536,7 @@ https://github.com/minad/consult
          ("M-y" . consult-yank-pop)                ;; orig. yank-pop
          ;; M-g bindings (goto-map)
          ("M-g e" . consult-compile-error)
-         ("M-g f" . consult-flymake)               ;; Alternative: consult-flycheck
+         ("M-g f" . consult-flymake)
          ("M-g g" . consult-goto-line)             ;; orig. goto-line
          ("M-g M-g" . consult-goto-line)           ;; orig. goto-line
          ("M-g o" . consult-outline)               ;; Alternative: consult-org-heading
@@ -829,19 +856,25 @@ https://github.com/minad/marginalia
 ;;   :disabled)
 ;; (use-package dap-LANGUAGE) to load the dap adapter for your language
 #+END_SRC
-** Flycheck
+** Flymake
+Built-in checker. eglot reports its diagnostics through it, and Emacs ships
+backends for Emacs Lisp (byte-compile, checkdoc), Python (ruff, see above),
+shell (shellcheck), C/C++ (compiler) and more.
 #+BEGIN_SRC emacs-lisp
-(use-package flycheck
-  :hook (after-init . global-flycheck-mode)
+(use-package flymake
+  :ensure nil
+  :hook (prog-mode . flymake-mode)
+  :bind (:map flymake-mode-map
+         ("M-n" . flymake-goto-next-error)
+         ("M-p" . flymake-goto-prev-error)
+         ("C-c !" . flymake-show-buffer-diagnostics))
+  :custom
+  (flymake-no-changes-timeout 0.5)
+  (flymake-mode-line-lighter "FM")
   :config
-  ;; eglot reports through flymake: don't run both checkers in its buffers.
-  (defun my/flycheck-off-under-eglot ()
-    (if (eglot-managed-p)
-        (when (bound-and-true-p flycheck-mode)
-          (flycheck-mode -1))
-      (when global-flycheck-mode
-        (flycheck-mode-on-safe))))
-  (add-hook 'eglot-managed-mode-hook #'my/flycheck-off-under-eglot))
+  ;; elisp-flymake-byte-compile only runs in trusted files (Emacs 30+):
+  ;; trust this configuration directory.
+  (add-to-list 'trusted-content (abbreviate-file-name user-emacs-directory)))
 #+END_SRC
 
 ** Jinx
@@ -1499,14 +1532,7 @@ Follow http://www.mkbehr.com/posts/a-research-workflow-with-zotero-and-org-mode/
 
 
 ** French
-# #+BEGIN_SRC emacs-lisp
-# (use-package flycheck-grammalecte
-#   :after flycheck
-#   :config
-#   (setq flycheck-grammalecte-report-esp nil)
-#   (add-to-list 'flycheck-grammalecte-enabled-modes 'fountain-mode)
-#   (flycheck-grammalecte-setup))
-# #+END_SRC
+# flycheck-grammalecte was dropped along with flycheck.
 
 
 * New packages to look
