@@ -853,7 +853,11 @@ shell (shellcheck), C/C++ (compiler) and more.
          ("C-c !" . flymake-show-buffer-diagnostics))
   :custom
   (flymake-no-changes-timeout 0.5)
-  (flymake-mode-line-lighter "FM"))
+  (flymake-mode-line-lighter "FM")
+  :config
+  ;; elisp-flymake-byte-compile only runs in trusted files (Emacs 30+):
+  ;; trust this configuration directory.
+  (add-to-list 'trusted-content (abbreviate-file-name user-emacs-directory)))
 #+END_SRC
 
 ** Jinx
