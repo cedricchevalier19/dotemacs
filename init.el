@@ -217,6 +217,111 @@
   :mode ("\\.markdown\\'" "\\.md\\'")
   :custom (markdown-command "pandoc"))
 
+;;;; Obsidian
+;; Browse and edit an Obsidian vault (plain Markdown files) where the app
+;; can't be installed.  The vault is `my/obsidian-vault': found in the usual
+;; places, or set per machine with C-c o v (saved in the untracked
+;; local/custom.el).
+;;
+;; Anywhere: C-c o j jump to a note, C-c o s search, C-c o t notes by tag,
+;; C-c o c capture, C-c o d daily note, C-c o v set the vault.
+;; In a vault note: C-c C-o follow link, C-c C-b backlinks, C-c C-l insert
+;; [[wikilink]], C-c o b backlinks panel.
+
+(defun my/obsidian-default-vault ()
+  "Return the first usual Obsidian vault location that exists, or nil."
+  (let ((icloud "~/Library/Mobile Documents/iCloud~md~obsidian/Documents"))
+    (seq-find (lambda (dir) (file-directory-p (expand-file-name ".obsidian" dir)))
+              (append '("~/Obsidian" "~/obsidian" "~/Documents/Obsidian"
+                        "~/Notes" "~/notes")
+                      ;; macOS may deny access to this folder: never fail.
+                      (ignore-errors (directory-files icloud t "\\`[^.]"))))))
+
+(defcustom my/obsidian-vault (my/obsidian-default-vault)
+  "Directory of the Obsidian vault, or nil if this machine has none."
+  :type '(choice (const :tag "None" nil) directory)
+  :group 'obsidian)
+
+(defun my/obsidian-vault-p ()
+  "Non-nil if `my/obsidian-vault' names an existing directory."
+  (and my/obsidian-vault (file-directory-p my/obsidian-vault)))
+
+(defun my/obsidian-vault-setting (file key)
+  "Return KEY from the vault's .obsidian/FILE, or nil if unset or empty."
+  (let ((json (expand-file-name (concat ".obsidian/" file) my/obsidian-vault)))
+    (when (file-readable-p json)
+      (let ((value (alist-get key (ignore-errors
+                                    (with-temp-buffer
+                                      (insert-file-contents json)
+                                      (json-parse-buffer :object-type 'alist))))))
+        (and (stringp value) (not (string-empty-p value)) value)))))
+
+(defun my/obsidian-use-vault ()
+  "Point obsidian.el at `my/obsidian-vault', with the app's note folders."
+  (customize-set-variable 'obsidian-directory my/obsidian-vault)
+  (let ((new (my/obsidian-vault-setting "app.json" 'newFileFolderPath))
+        (daily (my/obsidian-vault-setting "daily-notes.json" 'folder)))
+    (setq obsidian-inbox-directory new
+          obsidian-daily-notes-directory (or daily new))))
+
+(defun my/obsidian-set-vault (dir)
+  "Use DIR as the Obsidian vault on this machine, and remember it."
+  (interactive "DObsidian vault: ")
+  (unless (file-directory-p dir)
+    (user-error "Not a directory: %s" dir))
+  (customize-save-variable 'my/obsidian-vault
+                           (abbreviate-file-name (directory-file-name dir)))
+  (when (featurep 'obsidian)
+    (my/obsidian-use-vault)
+    (obsidian-rescan-cache)
+    (obsidian-start-update-timer)))
+
+(defun my/obsidian-ensure-vault (&rest _)
+  "Ask for the vault if this machine has none set."
+  (unless (my/obsidian-vault-p)
+    (call-interactively #'my/obsidian-set-vault)))
+
+(defun my/obsidian-maybe-enable ()
+  "Turn on `obsidian-mode' in Markdown files inside `my/obsidian-vault'."
+  (when (and (my/obsidian-vault-p) buffer-file-name
+             (file-in-directory-p buffer-file-name my/obsidian-vault))
+    (require 'obsidian)
+    ;; markdown-mode only recognizes (and highlights) [[wikilinks]] with this.
+    (setq-local markdown-enable-wiki-links t)
+    (font-lock-flush)
+    (obsidian-enable-minor-mode)))
+
+(use-package obsidian
+  :defer t
+  :hook (markdown-mode . my/obsidian-maybe-enable)
+  :bind (("C-c o j" . obsidian-jump)
+         ("C-c o s" . obsidian-search)
+         ("C-c o t" . obsidian-find-tag)
+         ("C-c o c" . obsidian-capture)
+         ("C-c o d" . obsidian-daily-note)
+         ("C-c o v" . my/obsidian-set-vault)
+         :map obsidian-mode-map
+         ("C-c C-o" . obsidian-follow-link-at-point)
+         ("C-c C-b" . obsidian-backlink-jump)
+         ("C-c C-l" . obsidian-insert-wikilink)
+         ("C-c o b" . obsidian-backlinks-mode))
+  :config
+  ;; The vault index is built in temporary buffers: recognize [[wikilinks]]
+  ;; there too, or backlinks come back empty.
+  (define-advice obsidian-find-links (:around (fn) wiki-links)
+    (let ((markdown-enable-wiki-links t))
+      (funcall fn)))
+  ;; Loading obsidian.el starts a timer that rescans `obsidian-directory'.
+  (obsidian-stop-update-timer)
+  (when (my/obsidian-vault-p)
+    (my/obsidian-use-vault)
+    (obsidian-start-update-timer))
+  ;; With no vault, an empty `obsidian-directory' would make these commands
+  ;; scan the current directory: ask for the vault first.
+  (dolist (cmd '(obsidian-jump obsidian-search obsidian-find-tag
+                 obsidian-capture obsidian-daily-note))
+    (advice-add cmd :before #'my/obsidian-ensure-vault)))
+
 ;;;; RST
 
 ;;;;; plain
