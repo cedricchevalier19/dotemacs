@@ -13,7 +13,6 @@ transient/
 url/
 eln-cache/
 elpa/
-org-roam.db
 var/
 local/
 

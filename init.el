@@ -37,7 +37,7 @@
 
 ;;;; Customization
 
-;; Follow PARA method with org-roam:
+;; Notes follow the PARA method:
 ;; - Project: Short-term efforts
 ;; - Area: Long-term responsibilities
 ;; - Resource: interests
@@ -45,34 +45,34 @@
 
 (defconst org-directory "~/org/"
   "org-mode directory, where most of the org-mode file lives")
-(defconst org-roam-directory (expand-file-name "roam" org-directory)
-  "Org-roam base directory")
+(defconst org-notes-directory (expand-file-name "roam" org-directory)
+  "Base directory of the org notes (formerly the org-roam directory).")
 
-(defconst org-projects-dir (expand-file-name "projects" org-roam-directory)
+(defconst org-projects-dir (expand-file-name "projects" org-notes-directory)
   "Primary tasks directory.")
-(defconst org-inbox-file (expand-file-name "Inbox.org" org-roam-directory)
+(defconst org-inbox-file (expand-file-name "Inbox.org" org-notes-directory)
   "New stuff collected in this file.")
-(defconst org-icalendar-file (expand-file-name "calendar.org" org-roam-directory)
+(defconst org-icalendar-file (expand-file-name "calendar.org" org-notes-directory)
   "Synchronize with office calendar")
-(defconst org-people-file (expand-file-name "people.org" org-roam-directory)
+(defconst org-people-file (expand-file-name "people.org" org-notes-directory)
   "org-contacts for colleagues")
 
-(defconst org-home-dir (expand-file-name "home" org-roam-directory)
-  "Home/personal roam directory")
+(defconst org-home-dir (expand-file-name "home" org-notes-directory)
+  "Home/personal notes directory.")
 (defconst org-home-projects-dir (expand-file-name "projects" org-home-dir)
   "Home projects directory")
 (defconst org-friends-file (expand-file-name "friends.org" org-home-dir)
   "org-contacts for friends")
 
-(defconst org-area-dir (expand-file-name "area" org-roam-directory)
+(defconst org-area-dir (expand-file-name "area" org-notes-directory)
   "Primary Area directory.")
 
-(defconst org-references-dir (expand-file-name "references" org-roam-directory)
+(defconst org-references-dir (expand-file-name "references" org-notes-directory)
   "Primary Area directory.")
-(defconst org-roam-bibfile (expand-file-name "zotero.bib" org-roam-directory)
+(defconst org-bibfile (expand-file-name "zotero.bib" org-notes-directory)
   "Main bibfile")
 
-(defconst org-archive-dir (expand-file-name "archive" org-roam-directory)
+(defconst org-archive-dir (expand-file-name "archive" org-notes-directory)
   "Directory of shareable, technical notes.")
 (defconst org-completed-dir (expand-file-name "projects" org-archive-dir)
   "Directory of completed project files.")
@@ -656,30 +656,6 @@
   :after eglot
   :commands consult-eglot-symbols)
 
-(use-package consult-org-roam
-  :after org-roam
-  :custom
-  ;; Use `ripgrep' for searching with `consult-org-roam-search'
-  (consult-org-roam-grep-func #'consult-ripgrep)
-  ;; Configure a custom narrow key for `consult-buffer'
-  (consult-org-roam-buffer-narrow-key ?r)
-  ;; Display org-roam buffers right after non-org-roam buffers
-  ;; in consult-buffer (and not down at the bottom)
-  (consult-org-roam-buffer-after-buffers t)
-  :config
-  (consult-org-roam-mode 1)
-  ;; Eventually suppress previewing for certain functions
-  (consult-customize
-   consult-org-roam-forward-links
-   :preview-key (kbd "M-."))
-  :bind
-  ;; Define some convenient keybindings as an addition
-  ("C-c n e" . consult-org-roam-file-find)
-  ("C-c n b" . consult-org-roam-backlinks)
-  ;; "C-c n l" stays `org-roam-buffer-toggle'
-  ("C-c n L" . consult-org-roam-forward-links)
-  ("C-c n r" . consult-org-roam-search))
-
 ;;;;; Marginalia
 ;; https://github.com/minad/marginalia
 
@@ -918,6 +894,11 @@
   (org-use-speed-commands t)
   (org-yank-folded-subtrees t)
   (org-yank-adjusted-subtrees t)
+
+  (org-capture-templates
+   `(("i" "Inbox" entry (file ,org-inbox-file)
+      "* %?\n:PROPERTIES:\n:CREATED: %U\n:END:\n\n%i\n\nFrom: %a"
+      :empty-lines 1)))
 
   :bind
   (("C-c a" . org-agenda)
@@ -1322,7 +1303,7 @@
 
 ;;;; ref
 (use-package citar
-  :if (file-exists-p org-roam-bibfile)
+  :if (file-exists-p org-bibfile)
   :bind (("C-c n o" . citar-open)
          ;; "C-c r" stays `org-refile'; in Org, C-c C-x @ also inserts
          ;; citations through citar.
@@ -1330,7 +1311,7 @@
          :map minibuffer-local-map
          ("M-b" . citar-insert-preset))
   :custom
-  (org-cite-global-bibliography (list org-roam-bibfile))
+  (org-cite-global-bibliography (list org-bibfile))
   (org-cite-insert-processor 'citar)
   (org-cite-follow-processor 'citar)
   (org-cite-activate-processor 'citar)
@@ -1342,113 +1323,6 @@
   :after citar embark
   :no-require
   :config (citar-embark-mode))
-
-(use-package citar-org-roam
-  :after citar org-roam
-  :if (file-exists-p org-roam-bibfile)
-  :custom
-  (citar-org-roam-subdir "resource/references")
-  :config
-  (citar-org-roam-mode))
-
-;;;; Roam
-;; For `zettelkasten' notes.
-
-;; Requires:
-;; - `sqlite3'
-;; - `graphviz' for `dot'
-
-;; From https://systemcrafters.net/build-a-second-brain-in-emacs/capturing-notes-efficiently/
-
-(use-package org-roam
-  :if (file-directory-p org-roam-directory)
-  :defer t
-  :init
-  ;; Key bindings work right away (autoloads); org-roam itself loads with
-  ;; org, so the DB autosync and the DONE->daily hook below are active.
-  (with-eval-after-load 'org (require 'org-roam))
-  :custom
-  (org-roam-capture-templates
-   '(("d" "default" plain "%?"
-      :if-new (file+head "%<%Y%m%d%H%M%S>-${slug}.org" "#+title: ${title}\n#+date: %U\n")
-      :unnarrowed t)
-     ("p" "person" plain "* ${title}%?\n:PROPERTIES:\n:POSITION:\n:EMAIL:\n:ID: %(shell-command-to-string \"uuidgen\")\n:END:"
-      :if-new (file+head "people.org"
-                         "#+title: Contacts\n#+date: %U\n#+filetags: :people:\n# -*- mode: Org; org-use-property-inheritance: (\"Company\") -*-\n* To Sort")
-      :unnarrowed t)
-     ("w" "Work project" plain "* Goals\n\n%?\n\n* Tasks\n\n** TODO Add initial tasks\n\n* Dates\n\n"
-      :if-new (file+head "projects/%<%Y%m%d%H%M%S>-${slug}.org" "#+title: ${title}\n#+category: ${title}\n#+filetags: :Project:\n")
-      :unnarrowed t)
-     ("i" "inbox" plain "* %?\n:PROPERTIES:\n:CREATED:%U\n:END:\n\n%i\n\nFrom: %a"
-      :if-new (file+head "Inbox.org" "#+title: Inbox\n")
-      :immediate-finish t)
-
-     ("f" "friend" entry "* ${title}%?\n:PROPERTIES:\n:BIRTHDAY: %^{YYYY-MM-DD}t\n:NICKNAME:\n:GROUP:\n:EMAIL:\n:ADDRESS:\n:END:"
-      :target (file+head "home/friends.org"
-                         "#+title: Friends and Family\n#+date: %U\n#+filetags: :people:#home:\n")
-      :unnarrowed t)
-     ("h" "home" plain "%?"
-      :if-new (file+head "home/%<%Y%m%d%H%M%S>-${slug}.org" "#+title: ${title}\n#+date: %U\n")
-      :unnarrowed t)
-     ("P" "Home project" plain "* Goals\n\n%?\n\n* Tasks\n\n** TODO Add initial tasks\n\n* Dates\n\n"
-      :if-new (file+head "home/projects/${slug}.org" "#+title: ${title}\n#+category: ${title}\n#+filetags: :Project:#home:\n")
-      :unnarrowed t)
-     )
-   )
-  :bind (("C-c n l" . org-roam-buffer-toggle)
-         ("C-c n f" . org-roam-node-find)
-         ("C-c n i" . org-roam-node-insert)
-         ("C-c n I" . org-roam-node-insert-immediate)
-         ("C-c n t" . (lambda () "Populate inbox"
-			(interactive)
-			(org-roam-capture nil "i")))
-         ("C-c n T" . org-roam-dailies-capture-today)
-         :map org-mode-map
-         ("C-M-i" . completion-at-point))
-  ;; "C-c n d d" goes to today; Y/T capture yesterday/tomorrow.
-  :bind-keymap
-  ("C-c n d" . org-roam-dailies-map)
-  :config
-
-  (require 'org-roam-dailies) ;; Ensure the keymap is available
-  (org-roam-db-autosync-mode)
-
-  (defun my/org-roam-copy-todo-to-today ()
-    (interactive)
-    (let ((org-refile-keep t) ;; Set this to nil to delete the original!
-          (org-roam-dailies-capture-templates
-           '(("t" "tasks" entry "%?"
-              :if-new (file+head+olp "%<%Y-%m-%d>.org" "#+title: %<%Y-%m-%d>\n" ("Tasks")))))
-          (org-after-refile-insert-hook #'save-buffer)
-          today-file
-          pos)
-      (save-window-excursion
-	(org-roam-dailies--capture (current-time) t)
-	(setq today-file (buffer-file-name))
-	(setq pos (point)))
-
-      ;; Only refile if the target file is different than the current file
-      (unless (equal (file-truename today-file)
-                     (file-truename (buffer-file-name)))
-	(org-refile nil nil (list "Tasks" today-file nil pos)))))
-
-  (defun my/org-roam-copy-done-to-today ()
-    (when (equal org-state "DONE")
-      (my/org-roam-copy-todo-to-today)))
-  (add-hook 'org-after-todo-state-change-hook #'my/org-roam-copy-done-to-today))
-
-(use-package org-roam-ui
-  :after org-roam
-  :commands org-roam-ui-mode
-  ;;         normally we'd recommend hooking orui after org-roam, but since org-roam does not have
-  ;;         a hookable mode anymore, you're advised to pick something yourself
-  ;;         if you don't care about startup time, use
-  ;;  :hook (after-init . org-roam-ui-mode)
-  :config
-  (setq org-roam-ui-sync-theme t
-        org-roam-ui-follow t
-        org-roam-ui-update-on-save t
-        org-roam-ui-open-on-start t))
 
 ;;;; Org-rich-yank
 ;; copy and paste with style
