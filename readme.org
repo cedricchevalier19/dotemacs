@@ -234,6 +234,19 @@ https://github.com/jacktasia/dumb-jump
 Formatting on save is done by =apheleia= (see above), which runs =black= for
 =python-mode= and =python-ts-mode=. Needs =black= on the =PATH=.
 
+Flymake checks Python with =ruff= when it is installed (the built-in default
+is =pyflakes=).
+#+BEGIN_SRC emacs-lisp
+(use-package python
+  :ensure nil
+  :defer t
+  :config
+  (when (executable-find "ruff")
+    (setq python-flymake-command
+          '("ruff" "check" "--output-format" "concise" "--quiet"
+            "--exit-zero" "--stdin-filename" "stdin" "-"))))
+#+END_SRC
+
 ** Yaml
 #+BEGIN_SRC emacs-lisp
 (use-package yaml-mode
@@ -841,7 +854,7 @@ https://github.com/minad/marginalia
 #+END_SRC
 ** Flymake
 Built-in checker. eglot reports its diagnostics through it, and Emacs ships
-backends for Emacs Lisp (byte-compile, checkdoc), Python (pyflakes/ruff),
+backends for Emacs Lisp (byte-compile, checkdoc), Python (ruff, see above),
 shell (shellcheck), C/C++ (compiler) and more.
 #+BEGIN_SRC emacs-lisp
 (use-package flymake
