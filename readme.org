@@ -153,6 +153,9 @@ Hide noisy minor-mode lighters with the Emacs 31 built-in instead of the
 #+BEGIN_SRC emacs-lisp
 (use-package apheleia
   :config
+  ;; Python: sort imports and format with ruff instead of black.
+  (dolist (mode '(python-mode python-ts-mode))
+    (setf (alist-get mode apheleia-mode-alist) '(ruff-isort ruff)))
   (apheleia-global-mode +1))
 #+END_SRC
 
@@ -231,8 +234,9 @@ https://github.com/jacktasia/dumb-jump
 #+END_SRC
 
 ** Python
-Formatting on save is done by =apheleia= (see above), which runs =black= for
-=python-mode= and =python-ts-mode=. Needs =black= on the =PATH=.
+Formatting on save is done by =apheleia= (see above), which runs =ruff= to
+sort imports and format =python-mode= and =python-ts-mode= buffers. Needs
+=ruff= on the =PATH=.
 
 Flymake checks Python with =ruff= when it is installed (the built-in default
 is =pyflakes=).
