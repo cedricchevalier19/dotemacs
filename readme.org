@@ -519,7 +519,7 @@ https://github.com/minad/consult
          ("M-y" . consult-yank-pop)                ;; orig. yank-pop
          ;; M-g bindings (goto-map)
          ("M-g e" . consult-compile-error)
-         ("M-g f" . consult-flymake)               ;; Alternative: consult-flycheck
+         ("M-g f" . consult-flymake)
          ("M-g g" . consult-goto-line)             ;; orig. goto-line
          ("M-g M-g" . consult-goto-line)           ;; orig. goto-line
          ("M-g o" . consult-outline)               ;; Alternative: consult-org-heading
@@ -839,19 +839,21 @@ https://github.com/minad/marginalia
 ;;   :disabled)
 ;; (use-package dap-LANGUAGE) to load the dap adapter for your language
 #+END_SRC
-** Flycheck
+** Flymake
+Built-in checker. eglot reports its diagnostics through it, and Emacs ships
+backends for Emacs Lisp (byte-compile, checkdoc), Python (pyflakes/ruff),
+shell (shellcheck), C/C++ (compiler) and more.
 #+BEGIN_SRC emacs-lisp
-(use-package flycheck
-  :hook (after-init . global-flycheck-mode)
-  :config
-  ;; eglot reports through flymake: don't run both checkers in its buffers.
-  (defun my/flycheck-off-under-eglot ()
-    (if (eglot-managed-p)
-        (when (bound-and-true-p flycheck-mode)
-          (flycheck-mode -1))
-      (when global-flycheck-mode
-        (flycheck-mode-on-safe))))
-  (add-hook 'eglot-managed-mode-hook #'my/flycheck-off-under-eglot))
+(use-package flymake
+  :ensure nil
+  :hook (prog-mode . flymake-mode)
+  :bind (:map flymake-mode-map
+         ("M-n" . flymake-goto-next-error)
+         ("M-p" . flymake-goto-prev-error)
+         ("C-c !" . flymake-show-buffer-diagnostics))
+  :custom
+  (flymake-no-changes-timeout 0.5)
+  (flymake-mode-line-lighter "FM"))
 #+END_SRC
 
 ** Jinx
@@ -1509,14 +1511,7 @@ Follow http://www.mkbehr.com/posts/a-research-workflow-with-zotero-and-org-mode/
 
 
 ** French
-# #+BEGIN_SRC emacs-lisp
-# (use-package flycheck-grammalecte
-#   :after flycheck
-#   :config
-#   (setq flycheck-grammalecte-report-esp nil)
-#   (add-to-list 'flycheck-grammalecte-enabled-modes 'fountain-mode)
-#   (flycheck-grammalecte-setup))
-# #+END_SRC
+# flycheck-grammalecte was dropped along with flycheck.
 
 
 * New packages to look
