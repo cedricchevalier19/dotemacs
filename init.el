@@ -37,45 +37,19 @@
 
 ;;;; Customization
 
-;; Notes follow the PARA method:
-;; - Project: Short-term efforts
-;; - Area: Long-term responsibilities
-;; - Resource: interests
-;; - Archive: Inactive items
-
+;; Org files live directly in `org-directory', without subfolders.
 (defconst org-directory "~/org/"
-  "org-mode directory, where most of the org-mode file lives")
-(defconst org-notes-directory (expand-file-name "roam" org-directory)
-  "Base directory of the org notes (formerly the org-roam directory).")
-
-(defconst org-projects-dir (expand-file-name "projects" org-notes-directory)
-  "Primary tasks directory.")
-(defconst org-inbox-file (expand-file-name "Inbox.org" org-notes-directory)
+  "Directory holding the org files.")
+(defconst org-inbox-file (expand-file-name "Inbox.org" org-directory)
   "New stuff collected in this file.")
-(defconst org-icalendar-file (expand-file-name "calendar.org" org-notes-directory)
-  "Synchronize with office calendar")
-(defconst org-people-file (expand-file-name "people.org" org-notes-directory)
-  "org-contacts for colleagues")
-
-(defconst org-home-dir (expand-file-name "home" org-notes-directory)
-  "Home/personal notes directory.")
-(defconst org-home-projects-dir (expand-file-name "projects" org-home-dir)
-  "Home projects directory")
-(defconst org-friends-file (expand-file-name "friends.org" org-home-dir)
-  "org-contacts for friends")
-
-(defconst org-area-dir (expand-file-name "area" org-notes-directory)
-  "Primary Area directory.")
-
-(defconst org-references-dir (expand-file-name "references" org-notes-directory)
-  "Primary Area directory.")
-(defconst org-bibfile (expand-file-name "zotero.bib" org-notes-directory)
-  "Main bibfile")
-
-(defconst org-archive-dir (expand-file-name "archive" org-notes-directory)
-  "Directory of shareable, technical notes.")
-(defconst org-completed-dir (expand-file-name "projects" org-archive-dir)
-  "Directory of completed project files.")
+(defconst org-icalendar-file (expand-file-name "calendar.org" org-directory)
+  "Synchronize with office calendar.")
+(defconst org-people-file (expand-file-name "people.org" org-directory)
+  "Org-contacts for colleagues.")
+(defconst org-friends-file (expand-file-name "friends.org" org-directory)
+  "Org-contacts for friends.")
+(defconst org-bibfile (expand-file-name "zotero.bib" org-directory)
+  "Main bibfile.")
 
 ;; External tools live in different places on macOS (Homebrew) and Linux.
 (defun my/first-existing-file (&rest files)
@@ -949,7 +923,7 @@
         org-fontify-whole-heading-line t
         org-pretty-entities t
         org-ellipsis " ⤵"
-        org-archive-location (concat org-completed-dir "/%s::datetree/")
+        org-archive-location "%s_archive::datetree/"
         org-use-property-inheritance t
         org-priority-faces '((?A . "#ff2600")
                              (?B . "#ff5900")
@@ -1032,8 +1006,7 @@
   ;; or [A]bort?", which blocks startup when the dashboard builds its agenda.
   (setq org-agenda-files
         (seq-filter #'file-exists-p
-                    (list org-projects-dir org-home-projects-dir
-                          org-inbox-file org-icalendar-file)))
+                    (list org-directory)))
   (setq org-agenda-skip-unavailable-files t)
   (org-super-agenda-mode))
 
