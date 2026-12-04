@@ -29,3 +29,12 @@ jobs:
       run: |
         ls -l
         emacs --batch --debug-init --init-directory . --load $(pwd)/init.el
+
+    - name: Test offline bundle
+      run: |
+        apk add bash tar
+        git config --global --add safe.directory "$PWD"
+        offline/pack.sh -o /tmp/bundle.tar.gz --no-fonts
+        mkdir -p /tmp/offline /tmp/offline-home
+        tar -xzf /tmp/bundle.tar.gz -C /tmp/offline
+        HOME=/tmp/offline-home /tmp/offline/dotemacs/offline/install.sh

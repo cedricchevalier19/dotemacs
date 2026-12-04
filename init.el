@@ -21,8 +21,16 @@
 ;;;; Package management
 
 (require 'package)
-(add-to-list 'package-archives '("gnu"   . "https://elpa.gnu.org/packages/"))
-(add-to-list 'package-archives '("melpa" . "https://melpa.org/packages/"))
+;; An offline bundle (see offline/README.md) ships its packages as a local
+;; archive: when it is there, install only from it and never go online.
+(defconst my/offline-archive (locate-user-emacs-file "offline-packages/")
+  "Local package archive shipped with an offline bundle.")
+(if (file-exists-p (expand-file-name "archive-contents" my/offline-archive))
+    (setq package-archives `(("offline" . ,my/offline-archive))
+          ;; The bundle carries no signatures.
+          package-check-signature nil)
+  (add-to-list 'package-archives '("gnu"   . "https://elpa.gnu.org/packages/"))
+  (add-to-list 'package-archives '("melpa" . "https://melpa.org/packages/")))
 (package-initialize)
 
 (unless (package-installed-p 'use-package)
@@ -835,8 +843,22 @@
 ;; On mac:
 ;;   brew install enchant
 
+;; The module is compiled on first use, which needs a C compiler and the
+;; enchant headers: without them (e.g. an offline machine), stay off instead
+;; of failing at startup.
+(defun my/jinx-maybe-enable ()
+  "Turn on `global-jinx-mode' when its module is or can be built."
+  (if (or (locate-library (concat "jinx-mod" module-file-suffix) t)
+          (and module-file-suffix
+               (seq-find #'executable-find '("gcc" "clang" "cc"))
+               (executable-find "pkg-config")
+               (eq 0 (call-process "pkg-config" nil nil nil
+                                   "--exists" "enchant-2"))))
+      (global-jinx-mode)
+    (message "jinx: enchant or a C compiler is missing, spell checking is off")))
+
 (use-package jinx
-  :hook (emacs-startup . global-jinx-mode)
+  :hook (emacs-startup . my/jinx-maybe-enable)
   :bind (("M-$" . jinx-correct)
          ("C-M-$" . jinx-languages))
   :config
