@@ -37,45 +37,19 @@
 
 ;;;; Customization
 
-;; Follow PARA method with org-roam:
-;; - Project: Short-term efforts
-;; - Area: Long-term responsibilities
-;; - Resource: interests
-;; - Archive: Inactive items
-
+;; Org files live directly in `org-directory', without subfolders.
 (defconst org-directory "~/org/"
-  "org-mode directory, where most of the org-mode file lives")
-(defconst org-roam-directory (expand-file-name "roam" org-directory)
-  "Org-roam base directory")
-
-(defconst org-projects-dir (expand-file-name "projects" org-roam-directory)
-  "Primary tasks directory.")
-(defconst org-inbox-file (expand-file-name "Inbox.org" org-roam-directory)
+  "Directory holding the org files.")
+(defconst org-inbox-file (expand-file-name "Inbox.org" org-directory)
   "New stuff collected in this file.")
-(defconst org-icalendar-file (expand-file-name "calendar.org" org-roam-directory)
-  "Synchronize with office calendar")
-(defconst org-people-file (expand-file-name "people.org" org-roam-directory)
-  "org-contacts for colleagues")
-
-(defconst org-home-dir (expand-file-name "home" org-roam-directory)
-  "Home/personal roam directory")
-(defconst org-home-projects-dir (expand-file-name "projects" org-home-dir)
-  "Home projects directory")
-(defconst org-friends-file (expand-file-name "friends.org" org-home-dir)
-  "org-contacts for friends")
-
-(defconst org-area-dir (expand-file-name "area" org-roam-directory)
-  "Primary Area directory.")
-
-(defconst org-references-dir (expand-file-name "references" org-roam-directory)
-  "Primary Area directory.")
-(defconst org-roam-bibfile (expand-file-name "zotero.bib" org-roam-directory)
-  "Main bibfile")
-
-(defconst org-archive-dir (expand-file-name "archive" org-roam-directory)
-  "Directory of shareable, technical notes.")
-(defconst org-completed-dir (expand-file-name "projects" org-archive-dir)
-  "Directory of completed project files.")
+(defconst org-icalendar-file (expand-file-name "calendar.org" org-directory)
+  "Synchronize with office calendar.")
+(defconst org-people-file (expand-file-name "people.org" org-directory)
+  "Org-contacts for colleagues.")
+(defconst org-friends-file (expand-file-name "friends.org" org-directory)
+  "Org-contacts for friends.")
+(defconst org-bibfile (expand-file-name "zotero.bib" org-directory)
+  "Main bibfile.")
 
 ;; External tools live in different places on macOS (Homebrew) and Linux.
 (defun my/first-existing-file (&rest files)
@@ -216,6 +190,111 @@
 (use-package markdown-mode
   :mode ("\\.markdown\\'" "\\.md\\'")
   :custom (markdown-command "pandoc"))
+
+;;;; Obsidian
+;; Browse and edit an Obsidian vault (plain Markdown files) where the app
+;; can't be installed.  The vault is `my/obsidian-vault': found in the usual
+;; places, or set per machine with C-c o v (saved in the untracked
+;; local/custom.el).
+;;
+;; Anywhere: C-c o j jump to a note, C-c o s search, C-c o t notes by tag,
+;; C-c o c capture, C-c o d daily note, C-c o v set the vault.
+;; In a vault note: C-c C-o follow link, C-c C-b backlinks, C-c C-l insert
+;; [[wikilink]], C-c o b backlinks panel.
+
+(defun my/obsidian-default-vault ()
+  "Return the first usual Obsidian vault location that exists, or nil."
+  (let ((icloud "~/Library/Mobile Documents/iCloud~md~obsidian/Documents"))
+    (seq-find (lambda (dir) (file-directory-p (expand-file-name ".obsidian" dir)))
+              (append '("~/Obsidian" "~/obsidian" "~/Documents/Obsidian"
+                        "~/Notes" "~/notes")
+                      ;; macOS may deny access to this folder: never fail.
+                      (ignore-errors (directory-files icloud t "\\`[^.]"))))))
+
+(defcustom my/obsidian-vault (my/obsidian-default-vault)
+  "Directory of the Obsidian vault, or nil if this machine has none."
+  :type '(choice (const :tag "None" nil) directory)
+  :group 'obsidian)
+
+(defun my/obsidian-vault-p ()
+  "Non-nil if `my/obsidian-vault' names an existing directory."
+  (and my/obsidian-vault (file-directory-p my/obsidian-vault)))
+
+(defun my/obsidian-vault-setting (file key)
+  "Return KEY from the vault's .obsidian/FILE, or nil if unset or empty."
+  (let ((json (expand-file-name (concat ".obsidian/" file) my/obsidian-vault)))
+    (when (file-readable-p json)
+      (let ((value (alist-get key (ignore-errors
+                                    (with-temp-buffer
+                                      (insert-file-contents json)
+                                      (json-parse-buffer :object-type 'alist))))))
+        (and (stringp value) (not (string-empty-p value)) value)))))
+
+(defun my/obsidian-use-vault ()
+  "Point obsidian.el at `my/obsidian-vault', with the app's note folders."
+  (customize-set-variable 'obsidian-directory my/obsidian-vault)
+  (let ((new (my/obsidian-vault-setting "app.json" 'newFileFolderPath))
+        (daily (my/obsidian-vault-setting "daily-notes.json" 'folder)))
+    (setq obsidian-inbox-directory new
+          obsidian-daily-notes-directory (or daily new))))
+
+(defun my/obsidian-set-vault (dir)
+  "Use DIR as the Obsidian vault on this machine, and remember it."
+  (interactive "DObsidian vault: ")
+  (unless (file-directory-p dir)
+    (user-error "Not a directory: %s" dir))
+  (customize-save-variable 'my/obsidian-vault
+                           (abbreviate-file-name (directory-file-name dir)))
+  (when (featurep 'obsidian)
+    (my/obsidian-use-vault)
+    (obsidian-rescan-cache)
+    (obsidian-start-update-timer)))
+
+(defun my/obsidian-ensure-vault (&rest _)
+  "Ask for the vault if this machine has none set."
+  (unless (my/obsidian-vault-p)
+    (call-interactively #'my/obsidian-set-vault)))
+
+(defun my/obsidian-maybe-enable ()
+  "Turn on `obsidian-mode' in Markdown files inside `my/obsidian-vault'."
+  (when (and (my/obsidian-vault-p) buffer-file-name
+             (file-in-directory-p buffer-file-name my/obsidian-vault))
+    (require 'obsidian)
+    ;; markdown-mode only recognizes (and highlights) [[wikilinks]] with this.
+    (setq-local markdown-enable-wiki-links t)
+    (font-lock-flush)
+    (obsidian-enable-minor-mode)))
+
+(use-package obsidian
+  :defer t
+  :hook (markdown-mode . my/obsidian-maybe-enable)
+  :bind (("C-c o j" . obsidian-jump)
+         ("C-c o s" . obsidian-search)
+         ("C-c o t" . obsidian-find-tag)
+         ("C-c o c" . obsidian-capture)
+         ("C-c o d" . obsidian-daily-note)
+         ("C-c o v" . my/obsidian-set-vault)
+         :map obsidian-mode-map
+         ("C-c C-o" . obsidian-follow-link-at-point)
+         ("C-c C-b" . obsidian-backlink-jump)
+         ("C-c C-l" . obsidian-insert-wikilink)
+         ("C-c o b" . obsidian-backlinks-mode))
+  :config
+  ;; The vault index is built in temporary buffers: recognize [[wikilinks]]
+  ;; there too, or backlinks come back empty.
+  (define-advice obsidian-find-links (:around (fn) wiki-links)
+    (let ((markdown-enable-wiki-links t))
+      (funcall fn)))
+  ;; Loading obsidian.el starts a timer that rescans `obsidian-directory'.
+  (obsidian-stop-update-timer)
+  (when (my/obsidian-vault-p)
+    (my/obsidian-use-vault)
+    (obsidian-start-update-timer))
+  ;; With no vault, an empty `obsidian-directory' would make these commands
+  ;; scan the current directory: ask for the vault first.
+  (dolist (cmd '(obsidian-jump obsidian-search obsidian-find-tag
+                 obsidian-capture obsidian-daily-note))
+    (advice-add cmd :before #'my/obsidian-ensure-vault)))
 
 ;;;; RST
 
@@ -551,30 +630,6 @@
   :after eglot
   :commands consult-eglot-symbols)
 
-(use-package consult-org-roam
-  :after org-roam
-  :custom
-  ;; Use `ripgrep' for searching with `consult-org-roam-search'
-  (consult-org-roam-grep-func #'consult-ripgrep)
-  ;; Configure a custom narrow key for `consult-buffer'
-  (consult-org-roam-buffer-narrow-key ?r)
-  ;; Display org-roam buffers right after non-org-roam buffers
-  ;; in consult-buffer (and not down at the bottom)
-  (consult-org-roam-buffer-after-buffers t)
-  :config
-  (consult-org-roam-mode 1)
-  ;; Eventually suppress previewing for certain functions
-  (consult-customize
-   consult-org-roam-forward-links
-   :preview-key (kbd "M-."))
-  :bind
-  ;; Define some convenient keybindings as an addition
-  ("C-c n e" . consult-org-roam-file-find)
-  ("C-c n b" . consult-org-roam-backlinks)
-  ;; "C-c n l" stays `org-roam-buffer-toggle'
-  ("C-c n L" . consult-org-roam-forward-links)
-  ("C-c n r" . consult-org-roam-search))
-
 ;;;;; Marginalia
 ;; https://github.com/minad/marginalia
 
@@ -814,6 +869,11 @@
   (org-yank-folded-subtrees t)
   (org-yank-adjusted-subtrees t)
 
+  (org-capture-templates
+   `(("i" "Inbox" entry (file ,org-inbox-file)
+      "* %?\n:PROPERTIES:\n:CREATED: %U\n:END:\n\n%i\n\nFrom: %a"
+      :empty-lines 1)))
+
   :bind
   (("C-c a" . org-agenda)
    ("C-c c" . org-capture)
@@ -863,7 +923,7 @@
         org-fontify-whole-heading-line t
         org-pretty-entities t
         org-ellipsis " ⤵"
-        org-archive-location (concat org-completed-dir "/%s::datetree/")
+        org-archive-location "%s_archive::datetree/"
         org-use-property-inheritance t
         org-priority-faces '((?A . "#ff2600")
                              (?B . "#ff5900")
@@ -946,8 +1006,7 @@
   ;; or [A]bort?", which blocks startup when the dashboard builds its agenda.
   (setq org-agenda-files
         (seq-filter #'file-exists-p
-                    (list org-projects-dir org-home-projects-dir
-                          org-inbox-file org-icalendar-file)))
+                    (list org-directory)))
   (setq org-agenda-skip-unavailable-files t)
   (org-super-agenda-mode))
 
@@ -1217,7 +1276,7 @@
 
 ;;;; ref
 (use-package citar
-  :if (file-exists-p org-roam-bibfile)
+  :if (file-exists-p org-bibfile)
   :bind (("C-c n o" . citar-open)
          ;; "C-c r" stays `org-refile'; in Org, C-c C-x @ also inserts
          ;; citations through citar.
@@ -1225,7 +1284,7 @@
          :map minibuffer-local-map
          ("M-b" . citar-insert-preset))
   :custom
-  (org-cite-global-bibliography (list org-roam-bibfile))
+  (org-cite-global-bibliography (list org-bibfile))
   (org-cite-insert-processor 'citar)
   (org-cite-follow-processor 'citar)
   (org-cite-activate-processor 'citar)
@@ -1237,113 +1296,6 @@
   :after citar embark
   :no-require
   :config (citar-embark-mode))
-
-(use-package citar-org-roam
-  :after citar org-roam
-  :if (file-exists-p org-roam-bibfile)
-  :custom
-  (citar-org-roam-subdir "resource/references")
-  :config
-  (citar-org-roam-mode))
-
-;;;; Roam
-;; For `zettelkasten' notes.
-
-;; Requires:
-;; - `sqlite3'
-;; - `graphviz' for `dot'
-
-;; From https://systemcrafters.net/build-a-second-brain-in-emacs/capturing-notes-efficiently/
-
-(use-package org-roam
-  :if (file-directory-p org-roam-directory)
-  :defer t
-  :init
-  ;; Key bindings work right away (autoloads); org-roam itself loads with
-  ;; org, so the DB autosync and the DONE->daily hook below are active.
-  (with-eval-after-load 'org (require 'org-roam))
-  :custom
-  (org-roam-capture-templates
-   '(("d" "default" plain "%?"
-      :if-new (file+head "%<%Y%m%d%H%M%S>-${slug}.org" "#+title: ${title}\n#+date: %U\n")
-      :unnarrowed t)
-     ("p" "person" plain "* ${title}%?\n:PROPERTIES:\n:POSITION:\n:EMAIL:\n:ID: %(shell-command-to-string \"uuidgen\")\n:END:"
-      :if-new (file+head "people.org"
-                         "#+title: Contacts\n#+date: %U\n#+filetags: :people:\n# -*- mode: Org; org-use-property-inheritance: (\"Company\") -*-\n* To Sort")
-      :unnarrowed t)
-     ("w" "Work project" plain "* Goals\n\n%?\n\n* Tasks\n\n** TODO Add initial tasks\n\n* Dates\n\n"
-      :if-new (file+head "projects/%<%Y%m%d%H%M%S>-${slug}.org" "#+title: ${title}\n#+category: ${title}\n#+filetags: :Project:\n")
-      :unnarrowed t)
-     ("i" "inbox" plain "* %?\n:PROPERTIES:\n:CREATED:%U\n:END:\n\n%i\n\nFrom: %a"
-      :if-new (file+head "Inbox.org" "#+title: Inbox\n")
-      :immediate-finish t)
-
-     ("f" "friend" entry "* ${title}%?\n:PROPERTIES:\n:BIRTHDAY: %^{YYYY-MM-DD}t\n:NICKNAME:\n:GROUP:\n:EMAIL:\n:ADDRESS:\n:END:"
-      :target (file+head "home/friends.org"
-                         "#+title: Friends and Family\n#+date: %U\n#+filetags: :people:#home:\n")
-      :unnarrowed t)
-     ("h" "home" plain "%?"
-      :if-new (file+head "home/%<%Y%m%d%H%M%S>-${slug}.org" "#+title: ${title}\n#+date: %U\n")
-      :unnarrowed t)
-     ("P" "Home project" plain "* Goals\n\n%?\n\n* Tasks\n\n** TODO Add initial tasks\n\n* Dates\n\n"
-      :if-new (file+head "home/projects/${slug}.org" "#+title: ${title}\n#+category: ${title}\n#+filetags: :Project:#home:\n")
-      :unnarrowed t)
-     )
-   )
-  :bind (("C-c n l" . org-roam-buffer-toggle)
-         ("C-c n f" . org-roam-node-find)
-         ("C-c n i" . org-roam-node-insert)
-         ("C-c n I" . org-roam-node-insert-immediate)
-         ("C-c n t" . (lambda () "Populate inbox"
-			(interactive)
-			(org-roam-capture nil "i")))
-         ("C-c n T" . org-roam-dailies-capture-today)
-         :map org-mode-map
-         ("C-M-i" . completion-at-point))
-  ;; "C-c n d d" goes to today; Y/T capture yesterday/tomorrow.
-  :bind-keymap
-  ("C-c n d" . org-roam-dailies-map)
-  :config
-
-  (require 'org-roam-dailies) ;; Ensure the keymap is available
-  (org-roam-db-autosync-mode)
-
-  (defun my/org-roam-copy-todo-to-today ()
-    (interactive)
-    (let ((org-refile-keep t) ;; Set this to nil to delete the original!
-          (org-roam-dailies-capture-templates
-           '(("t" "tasks" entry "%?"
-              :if-new (file+head+olp "%<%Y-%m-%d>.org" "#+title: %<%Y-%m-%d>\n" ("Tasks")))))
-          (org-after-refile-insert-hook #'save-buffer)
-          today-file
-          pos)
-      (save-window-excursion
-	(org-roam-dailies--capture (current-time) t)
-	(setq today-file (buffer-file-name))
-	(setq pos (point)))
-
-      ;; Only refile if the target file is different than the current file
-      (unless (equal (file-truename today-file)
-                     (file-truename (buffer-file-name)))
-	(org-refile nil nil (list "Tasks" today-file nil pos)))))
-
-  (defun my/org-roam-copy-done-to-today ()
-    (when (equal org-state "DONE")
-      (my/org-roam-copy-todo-to-today)))
-  (add-hook 'org-after-todo-state-change-hook #'my/org-roam-copy-done-to-today))
-
-(use-package org-roam-ui
-  :after org-roam
-  :commands org-roam-ui-mode
-  ;;         normally we'd recommend hooking orui after org-roam, but since org-roam does not have
-  ;;         a hookable mode anymore, you're advised to pick something yourself
-  ;;         if you don't care about startup time, use
-  ;;  :hook (after-init . org-roam-ui-mode)
-  :config
-  (setq org-roam-ui-sync-theme t
-        org-roam-ui-follow t
-        org-roam-ui-update-on-save t
-        org-roam-ui-open-on-start t))
 
 ;;;; Org-rich-yank
 ;; copy and paste with style
