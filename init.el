@@ -199,6 +199,28 @@
   :mode ("\\.markdown\\'" "\\.md\\'")
   :custom (markdown-command "pandoc"))
 
+;;;; Typst
+;; Needs `typst' to compile. The tree-sitter grammar is built on first use
+;; (Emacs asks first; needs git and a C compiler). M-x eglot starts the
+;; tinymist language server, installed by lsp-servers.sh.
+;; In a .typ buffer: C-c C-c compile, C-c C-p preview the PDF, C-c C-w
+;; recompile on every save (watch).
+
+(use-package typst-ts-mode
+  :mode ("\\.typ\\'" . typst-ts-mode)
+  :init
+  ;; The fork typst-ts-mode is developed against (see
+  ;; `typst-ts-mc-install-grammar').
+  (with-eval-after-load 'treesit
+    (add-to-list 'treesit-language-source-alist
+                 '(typst "https://github.com/Ziqi-Yang/tree-sitter-typst")))
+  :config
+  ;; typst-ts-mode only checks for the grammar; this offers to build it
+  ;; (see `treesit-auto-install-grammar').
+  (treesit-ensure-installed 'typst)
+  (with-eval-after-load 'eglot
+    (add-to-list 'eglot-server-programs '(typst-ts-mode . ("tinymist")))))
+
 ;;;; Obsidian
 ;; Browse and edit an Obsidian vault (plain Markdown files) where the app
 ;; can't be installed.  The vault is `my/obsidian-vault': found in the usual

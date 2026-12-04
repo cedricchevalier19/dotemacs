@@ -10,7 +10,7 @@
 #   lsp-servers.sh unpack FILE      install from that archive, offline
 #
 # Servers: marksman (Markdown), shellcheck (used by bash-language-server),
-# clangd (C/C++), docker-langserver, bash-language-server and
+# clangd (C/C++), tinymist (Typst), docker-langserver, bash-language-server and
 # cmake-language-server.  rust-analyzer comes from rustup, as described in
 # the Rust section of init.el.
 #
@@ -22,7 +22,8 @@
 #   - macOS arm64 and x86_64.
 #   - Linux x86_64, and aarch64 except clangd (install it with the system
 #     package manager, e.g. `apt install clangd').
-# marksman, shellcheck and clangd are downloaded from their GitHub releases.
+# marksman, shellcheck, clangd and tinymist are downloaded from their GitHub
+# releases.
 #
 # Prerequisites: curl, tar with xz support and unzip (to install or pack);
 # npm (node when unpacking) for docker-langserver and bash-language-server;
@@ -31,7 +32,8 @@
 #
 # Environment:
 #   LSP_ROOT_TOOLS     install root (default ~/opt/lsp-tools)
-#   MARKSMAN_RELEASE   SHELLCHECK_RELEASE   CLANGD_RELEASE   override versions
+#   MARKSMAN_RELEASE   SHELLCHECK_RELEASE   CLANGD_RELEASE   TINYMIST_RELEASE
+#                      override versions
 
 set -euo pipefail
 
@@ -40,6 +42,7 @@ LSP_ROOT_TOOLS="${LSP_ROOT_TOOLS:-$HOME/opt/lsp-tools}"
 MARKSMAN_RELEASE="${MARKSMAN_RELEASE:-2026-02-08}"
 SHELLCHECK_RELEASE="${SHELLCHECK_RELEASE:-v0.12.0}"
 CLANGD_RELEASE="${CLANGD_RELEASE:-23.1.0}"
+TINYMIST_RELEASE="${TINYMIST_RELEASE:-v0.15.14}"
 
 # cmake-language-server 0.1.11 (its latest release) breaks with pygls 2: it
 # imports pygls.server.LanguageServer, so pygls is pinned.  It also declares
@@ -122,6 +125,20 @@ install_clangd() {
     unzip -q "$WORK/clangd.zip" -d "$WORK/clangd-unzip"
     replace_dir "$WORK/clangd-unzip/clangd_$CLANGD_RELEASE" "$LSP_ROOT_TOOLS/clangd"
     ln -sf ../clangd/bin/clangd "$BIN/clangd"
+}
+
+install_tinymist() {
+    local asset
+    case "$PLATFORM" in
+        Darwin-aarch64) asset=tinymist-darwin-arm64 ;;
+        Darwin-x86_64) asset=tinymist-darwin-x64 ;;
+        Linux-x86_64) asset=tinymist-linux-x64 ;;
+        Linux-aarch64) asset=tinymist-linux-arm64 ;;
+        *) die "no tinymist build for $PLATFORM" ;;
+    esac
+    download "https://github.com/Myriad-Dreamin/tinymist/releases/download/$TINYMIST_RELEASE/$asset" "$WORK/tinymist"
+    chmod +x "$WORK/tinymist"
+    mv "$WORK/tinymist" "$BIN/tinymist"
 }
 
 # npm_server PACKAGE COMMAND: link the command from node_modules/.bin, which
@@ -227,6 +244,7 @@ install_all() {
     run marksman install_marksman
     run shellcheck install_shellcheck
     run clangd install_clangd
+    run tinymist install_tinymist
     run docker-langserver install_docker_langserver
     run bash-language-server install_bash_language_server
     run cmake-language-server install_cmake_language_server
@@ -264,6 +282,7 @@ Platform: $PLATFORM
 marksman: $MARKSMAN_RELEASE
 shellcheck: $SHELLCHECK_RELEASE
 clangd: $CLANGD_RELEASE
+tinymist: $TINYMIST_RELEASE
 npm servers: $(cd "$stage" && npm ls --depth=0 2>/dev/null | sed -n '1!s/^[^ ]* //p' | tr '\n' ' ')
 cmake-language-server: wheels for Python 3.9-3.15
 Missing:${FAILED:- none}
