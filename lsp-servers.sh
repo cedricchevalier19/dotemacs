@@ -1,65 +1,313 @@
-#!/bin/bash
+#!/usr/bin/env bash
+#
+# Installs the language servers used with eglot into $LSP_ROOT_TOOLS/bin
+# (default ~/opt/lsp-tools/bin), which init.el adds to `exec-path'.
+#
+# Usage:
+#   lsp-servers.sh                  install, downloading what is missing
+#   lsp-servers.sh pack [-o FILE]   build an archive for a computer without
+#                                   internet access (same OS and CPU)
+#   lsp-servers.sh unpack FILE      install from that archive, offline
+#
+# Servers: marksman (Markdown), shellcheck (used by bash-language-server),
+# clangd (C/C++), docker-langserver, bash-language-server and
+# cmake-language-server.  rust-analyzer comes from rustup, as described in
+# the Rust section of init.el.
+#
+# When installing, a server already found on PATH is skipped, so re-running
+# the script is cheap and never shadows a system install.  `pack' ignores
+# PATH and puts every server in the archive.
+#
+# Supported platforms:
+#   - macOS arm64 and x86_64.
+#   - Linux x86_64, and aarch64 except clangd (install it with the system
+#     package manager, e.g. `apt install clangd').
+# marksman, shellcheck and clangd are downloaded from their GitHub releases.
+#
+# Prerequisites: curl, tar with xz support and unzip (to install or pack);
+# npm (node when unpacking) for docker-langserver and bash-language-server;
+# python3 (3.8 or later; uv or pipx are used when present) for
+# cmake-language-server.
+#
+# Environment:
+#   LSP_ROOT_TOOLS     install root (default ~/opt/lsp-tools)
+#   MARKSMAN_RELEASE   SHELLCHECK_RELEASE   CLANGD_RELEASE   override versions
 
-# Installs lsp-servers used with eglot
-# - rust-analyzer is installed via rustup as described in init.el (Rust section)
-# - bsdtar is required to decompress zip file on the fly
+set -euo pipefail
 
-LSP_ROOT_TOOLS=~/opt/lsp-tools
+LSP_ROOT_TOOLS="${LSP_ROOT_TOOLS:-$HOME/opt/lsp-tools}"
 
-mkdir -p $LSP_ROOT_TOOLS/bin
+MARKSMAN_RELEASE="${MARKSMAN_RELEASE:-2026-02-08}"
+SHELLCHECK_RELEASE="${SHELLCHECK_RELEASE:-v0.12.0}"
+CLANGD_RELEASE="${CLANGD_RELEASE:-23.1.0}"
 
-# markdown
-echo "Getting markdown"
-if [ ! -x "$(readlink -f ${LSP_ROOT_TOOLS}/bin/marksman)" ]; then
-    cd ${LSP_ROOT_TOOLS} || exit
-    curl -L https://github.com/artempyanykh/marksman/releases/download/2022-10-30/marksman-linux -o bin/marksman && chmod +x bin/marksman;
-fi
+# cmake-language-server 0.1.11 (its latest release) breaks with pygls 2: it
+# imports pygls.server.LanguageServer, so pygls is pinned.  It also declares
+# Requires-Python <3.14, but runs on 3.15: a Python in 3.8-3.13 is preferred
+# when installed, otherwise python3 is used and pip told to ignore the cap.
+CMAKE_LS_REQS="cmake-language-server pygls<2"
+PIP_IGNORE_CAP="--ignore-requires-python"
 
-# docker
-echo "Getting docker"
-cd ${LSP_ROOT_TOOLS} || exit
-npm install --prefix ${LSP_ROOT_TOOLS} dockerfile-language-server-nodejs
-cd bin || exit
-ln -sf ../node_modules/dockerfile-language-server-nodejs/bin/docker-langserver .
+OS="$(uname -s)"
+ARCH="$(uname -m)"
+case "$ARCH" in
+    arm64 | aarch64) ARCH=aarch64 ;;
+    x86_64 | amd64) ARCH=x86_64 ;;
+esac
+PLATFORM="$OS-$ARCH"
 
-# cmake
-echo "Getting cmake"
-cd ${LSP_ROOT_TOOLS} || exit
-pip install --prefix=${LSP_ROOT_TOOLS} cmake-language-server
-if [ ! -x bin/cmake-language-server ]; then
-    # on ubuntu pip installs in prefix/local
-    cd bin || exit
-    ln -sf ../local/bin/cmake-language-server .
-fi
+WORK="$(mktemp -d)"
+trap 'rm -rf "$WORK"' EXIT
 
-#bash
-echo "Getting bash"
-cd ${LSP_ROOT_TOOLS} || exit
-npm install --prefix ${LSP_ROOT_TOOLS} bash-language-server
-cd bin || exit
-ln -sf ../node_modules/bash-language-server/bin/main.js bash-language-server
+PACK=0
+INSTALLED=""
+SKIPPED=""
+FAILED=""
 
-# bash too
-echo "Getting shellcheck"
-if [ ! -x "$(readlink -f ${LSP_ROOT_TOOLS}/bin/shellcheck)" ]; then
-    cd ${LSP_ROOT_TOOLS} || exit
-    mkdir -p ${LSP_ROOT_TOOLS}/shellcheck
-    SHELLCHECK_RELEASE=v0.8.0
-    curl -L https://github.com/koalaman/shellcheck/releases/download/${SHELLCHECK_RELEASE}/shellcheck-${SHELLCHECK_RELEASE}.linux.x86_64.tar.xz | tar x -J -C ${LSP_ROOT_TOOLS}/shellcheck --strip-components=1
-    cd bin || exit
-    ln -sf ../shellcheck/shellcheck .;
-fi
+log() { printf '==> %s\n' "$*"; }
+die() { printf 'error: %s\n' "$*" >&2; exit 1; }
+usage() { sed -n '6,10p' "$0" | sed 's/^# \{0,1\}//'; }
 
-#clangd
-echo "Getting clangd"
-if [ ! -x "$(readlink -f ${LSP_ROOT_TOOLS}/bin/clangd)" ]; then
-    cd ${LSP_ROOT_TOOLS} || exit
-    mkdir -p ${LSP_ROOT_TOOLS}/clangd
-    CLANGD_RELEASE=15.0.6
-    curl -L https://github.com/clangd/clangd/releases/download/${CLANGD_RELEASE}/clangd-linux-${CLANGD_RELEASE}.zip | bsdtar x -C ${LSP_ROOT_TOOLS}/clangd --strip-components=1
-    cd bin || exit
-    for exe in ../clangd/bin/clangd* ; do
-        chmod +x "${exe}"
-        ln -sf "${exe}" .;
-    done;
-fi
+# download URL DEST: fetch into the work dir, move into place only on success.
+download() {
+    local tmp
+    tmp="$(mktemp "$WORK/dl.XXXXXX")"
+    curl -fsSL -o "$tmp" "$1"
+    mv "$tmp" "$2"
+}
+
+# replace_dir SRC DEST: swap a freshly extracted directory in.
+replace_dir() {
+    rm -rf "$2"
+    mv "$1" "$2"
+}
+
+install_marksman() {
+    local asset
+    case "$PLATFORM" in
+        Darwin-*) asset=marksman-macos ;;
+        Linux-x86_64) asset=marksman-linux-x64 ;;
+        Linux-aarch64) asset=marksman-linux-arm64 ;;
+        *) die "no marksman build for $PLATFORM" ;;
+    esac
+    download "https://github.com/artempyanykh/marksman/releases/download/$MARKSMAN_RELEASE/$asset" "$WORK/marksman"
+    chmod +x "$WORK/marksman"
+    mv "$WORK/marksman" "$BIN/marksman"
+}
+
+install_shellcheck() {
+    local platform
+    case "$OS" in
+        Darwin) platform=darwin ;;
+        Linux) platform=linux ;;
+        *) die "no shellcheck build for $OS" ;;
+    esac
+    download "https://github.com/koalaman/shellcheck/releases/download/$SHELLCHECK_RELEASE/shellcheck-$SHELLCHECK_RELEASE.$platform.$ARCH.tar.xz" "$WORK/shellcheck.tar.xz"
+    mkdir -p "$WORK/shellcheck"
+    tar -xJ -f "$WORK/shellcheck.tar.xz" -C "$WORK/shellcheck" --strip-components=1
+    replace_dir "$WORK/shellcheck" "$LSP_ROOT_TOOLS/shellcheck"
+    ln -sf ../shellcheck/shellcheck "$BIN/shellcheck"
+}
+
+# The macOS build is a universal binary that needs only system libraries.
+install_clangd() {
+    local asset
+    case "$PLATFORM" in
+        Darwin-*) asset=clangd-mac ;;
+        Linux-x86_64) asset=clangd-linux ;;
+        *) die "no clangd build for $PLATFORM: install it with the system package manager" ;;
+    esac
+    command -v unzip >/dev/null || die "unzip is required to install clangd"
+    download "https://github.com/clangd/clangd/releases/download/$CLANGD_RELEASE/$asset-$CLANGD_RELEASE.zip" "$WORK/clangd.zip"
+    unzip -q "$WORK/clangd.zip" -d "$WORK/clangd-unzip"
+    replace_dir "$WORK/clangd-unzip/clangd_$CLANGD_RELEASE" "$LSP_ROOT_TOOLS/clangd"
+    ln -sf ../clangd/bin/clangd "$BIN/clangd"
+}
+
+# npm_server PACKAGE COMMAND: link the command from node_modules/.bin, which
+# npm keeps pointing at the package's current entry point.
+npm_server() {
+    command -v npm >/dev/null || die "npm is required for $1"
+    npm install --prefix "$LSP_ROOT_TOOLS" --no-fund --no-audit "$1@latest"
+    [ -x "$LSP_ROOT_TOOLS/node_modules/.bin/$2" ] || die "$1 did not provide $2"
+    ln -sf "../node_modules/.bin/$2" "$BIN/$2"
+}
+
+install_docker_langserver() { npm_server dockerfile-language-server-nodejs docker-langserver; }
+install_bash_language_server() { npm_server bash-language-server bash-language-server; }
+
+find_python() {
+    local v
+    for v in 3.13 3.12 3.11 3.10 3.9 3.8; do
+        if command -v "python$v" >/dev/null; then
+            echo "python$v"
+            return
+        fi
+    done
+    command -v python3 >/dev/null || return 1
+    echo python3
+}
+
+# cmake_venv [PIP-OPTIONS...]: install cmake-language-server into a venv.
+cmake_venv() {
+    local python
+    python="$(find_python)" || die "cmake-language-server needs python3"
+    rm -rf "$LSP_ROOT_TOOLS/venv"
+    "$python" -m venv "$LSP_ROOT_TOOLS/venv"
+    # shellcheck disable=SC2086 # CMAKE_LS_REQS is a list of requirements
+    PIP_DISABLE_PIP_VERSION_CHECK=1 "$LSP_ROOT_TOOLS/venv/bin/pip" install --quiet $PIP_IGNORE_CAP "$@" $CMAKE_LS_REQS
+    ln -sf ../venv/bin/cmake-language-server "$BIN/cmake-language-server"
+}
+
+# A venv cannot be moved, so `pack' stores wheels for Python 3.9 to 3.15
+# and `unpack' builds the venv from them.  The wheels are pure Python.
+cmake_wheels() {
+    local v
+    command -v python3 >/dev/null || die "python3 is required to download wheels"
+    python3 -m venv "$WORK/pip"
+    for v in 3.9 3.10 3.11 3.12 3.13 3.14 3.15; do
+        # shellcheck disable=SC2086
+        PIP_DISABLE_PIP_VERSION_CHECK=1 "$WORK/pip/bin/pip" download --quiet \
+            --only-binary=:all: --python-version "$v" $PIP_IGNORE_CAP \
+            --dest "$LSP_ROOT_TOOLS/wheels" $CMAKE_LS_REQS
+    done
+}
+
+install_cmake_language_server() {
+    if [ "$PACK" = 1 ]; then
+        cmake_wheels
+    elif command -v uv >/dev/null; then
+        UV_TOOL_DIR="$LSP_ROOT_TOOLS/uv-tools" UV_TOOL_BIN_DIR="$BIN" \
+            uv tool install --force --python '>=3.8,<3.14' --with 'pygls<2' cmake-language-server
+    elif command -v pipx >/dev/null && find_python >/dev/null; then
+        PIPX_HOME="$LSP_ROOT_TOOLS/pipx" PIPX_BIN_DIR="$BIN" \
+            pipx install --force --python "$(find_python)" --pip-args "$PIP_IGNORE_CAP pygls<2" cmake-language-server
+    else
+        cmake_venv
+    fi
+}
+
+# step NAME FUNCTION: run FUNCTION in a subshell so one failure does not stop
+# the rest, and record the outcome.
+step() {
+    local rc
+    set +e
+    ( set -e; "$2" )
+    rc=$?
+    set -e
+    if [ "$rc" -eq 0 ]; then
+        INSTALLED="$INSTALLED $1"
+    else
+        printf 'error: %s failed\n' "$1" >&2
+        FAILED="$FAILED $1"
+    fi
+}
+
+# run COMMAND INSTALLER: skip COMMAND if it is on PATH or already installed
+# (when packing, only if already in the archive), otherwise install it.
+run() {
+    local cmd="$1" found
+    if [ "$PACK" = 1 ]; then
+        found="$(PATH="$BIN" command -v "$cmd" || true)"
+    else
+        found="$(PATH="$BIN:$PATH" command -v "$cmd" || true)"
+    fi
+    if [ -n "$found" ] && [ -x "$found" ]; then
+        log "$cmd: already available at $found, skipping"
+        SKIPPED="$SKIPPED $cmd"
+        return
+    fi
+    log "$cmd: installing"
+    step "$cmd" "$2"
+}
+
+install_all() {
+    command -v curl >/dev/null || die "curl is required"
+    mkdir -p "$BIN"
+    run marksman install_marksman
+    run shellcheck install_shellcheck
+    run clangd install_clangd
+    run docker-langserver install_docker_langserver
+    run bash-language-server install_bash_language_server
+    run cmake-language-server install_cmake_language_server
+}
+
+summary() {
+    echo
+    echo "Install root: $LSP_ROOT_TOOLS"
+    echo "Installed:${INSTALLED:- none}"
+    echo "Skipped:  ${SKIPPED:- none}"
+    echo "Failed:   ${FAILED:- none}"
+}
+
+pack() {
+    local out stage
+    out="$PWD/lsp-tools-offline-$PLATFORM-$(date +%Y%m%d).tar.gz"
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            -o) [ $# -ge 2 ] || die "-o needs a file name"; out="$2"; shift ;;
+            *) die "unknown option for pack: $1" ;;
+        esac
+        shift
+    done
+    case "$out" in /*) ;; *) out="$PWD/$out" ;; esac
+
+    PACK=1
+    stage="$WORK/lsp-tools"
+    LSP_ROOT_TOOLS="$stage"
+    BIN="$stage/bin"
+    install_all
+    cp "$0" "$stage/lsp-servers.sh"
+    cat >"$stage/ARCHIVE-INFO" <<EOF
+Packed: $(date '+%Y-%m-%d %H:%M')
+Platform: $PLATFORM
+marksman: $MARKSMAN_RELEASE
+shellcheck: $SHELLCHECK_RELEASE
+clangd: $CLANGD_RELEASE
+npm servers: $(cd "$stage" && npm ls --depth=0 2>/dev/null | sed -n '1!s/^[^ ]* //p' | tr '\n' ' ')
+cmake-language-server: wheels for Python 3.9-3.15
+Missing:${FAILED:- none}
+EOF
+    log "writing $out"
+    COPYFILE_DISABLE=1 tar -czf "$out" -C "$WORK" lsp-tools
+    summary
+    echo
+    cat "$stage/ARCHIVE-INFO"
+    echo "Archive: $out ($(du -h "$out" | cut -f1))"
+    echo "On the other computer: lsp-servers.sh unpack $(basename "$out")"
+    echo "  (or: tar -xzf $(basename "$out") && lsp-tools/lsp-servers.sh unpack $(basename "$out"))"
+    [ -z "$FAILED" ]
+}
+
+unpack_cmake() { cmake_venv --no-index --find-links "$LSP_ROOT_TOOLS/wheels"; }
+
+unpack() {
+    local archive="${1:-}" packed_for
+    [ -n "$archive" ] || die "usage: lsp-servers.sh unpack FILE"
+    [ -f "$archive" ] || die "$archive not found"
+    packed_for="$(tar -xzOf "$archive" lsp-tools/ARCHIVE-INFO | sed -n 's/^Platform: //p')"
+    [ -n "$packed_for" ] || die "$archive is not an archive made by lsp-servers.sh pack"
+    [ "$packed_for" = "$PLATFORM" ] || die "$archive was packed for $packed_for, this computer is $PLATFORM"
+
+    BIN="$LSP_ROOT_TOOLS/bin"
+    mkdir -p "$LSP_ROOT_TOOLS"
+    log "extracting into $LSP_ROOT_TOOLS"
+    tar -xzf "$archive" -C "$LSP_ROOT_TOOLS" --strip-components=1
+    if [ -d "$LSP_ROOT_TOOLS/wheels" ]; then
+        log "cmake-language-server: building the venv from the archive's wheels"
+        step cmake-language-server unpack_cmake
+    fi
+    command -v node >/dev/null ||
+        printf 'warning: node is not on PATH: docker-langserver and bash-language-server need it\n' >&2
+    INSTALLED=" $(cd "$BIN" && echo ./* | sed 's|\./||g')"
+    summary
+    [ -z "$FAILED" ]
+}
+
+case "${1:-}" in
+    "") BIN="$LSP_ROOT_TOOLS/bin"; install_all; summary; [ -z "$FAILED" ] ;;
+    pack) shift; pack "$@" ;;
+    unpack) shift; unpack "$@" ;;
+    -h | --help) usage ;;
+    *) usage >&2; exit 2 ;;
+esac
