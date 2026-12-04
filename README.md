@@ -12,7 +12,9 @@ Configuration for Emacs 31, built with `package.el` and `use-package`.
 - `local/`: machine-specific files that are not in git: `custom.el` (written
   by Customize) and an optional `email.el`.
 - `lsp-servers.sh`: installs the language servers eglot uses into
-  `~/opt/lsp-tools`.
+  `~/opt/lsp-tools/bin` (set `LSP_ROOT_TOOLS` to change it), skipping any
+  already on PATH. Runs on macOS and Linux; needs npm, and uv, pipx or
+  Python 3.8-3.13 for cmake-language-server.
 - `offline/`: packs the configuration with its packages and fonts into one
   archive for a computer without internet access (see `offline/README.md`).
 
