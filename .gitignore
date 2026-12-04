@@ -16,3 +16,10 @@ elpa/
 var/
 local/
 
+
+# Offline bundles (offline/pack.sh) and what they install
+dotemacs-offline-*.tar.gz
+offline-packages/
+offline-fonts/
+offline-install.log
+BUNDLE-INFO

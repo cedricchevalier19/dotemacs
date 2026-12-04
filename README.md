@@ -13,6 +13,8 @@ Configuration for Emacs 31, built with `package.el` and `use-package`.
   by Customize) and an optional `email.el`.
 - `lsp-servers.sh`: installs the language servers eglot uses into
   `~/opt/lsp-tools`.
+- `offline/`: packs the configuration with its packages and fonts into one
+  archive for a computer without internet access (see `offline/README.md`).
 
 Packages install themselves on first start.
 

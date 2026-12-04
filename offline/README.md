@@ -1,0 +1,59 @@
+# Offline bundle
+
+Takes this configuration to a computer without internet access: one archive
+holds the configuration, every package and the fonts, and installs without
+downloading anything.
+
+## Pack (on a computer where the configuration works)
+
+```bash
+offline/pack.sh
+```
+
+This writes `dotemacs-offline-DATE.tar.gz` (about 40 MB) to the current
+folder. Options:
+
+- `-o FILE.tar.gz`: where to write the bundle.
+- `--with-local`: also include `local/` (Customize settings and the mail
+  setup). Not included by default, because it can hold private settings.
+- `--no-fonts`: leave out the fonts.
+
+What goes in:
+
+- The files tracked by git, as they are in the working tree.
+- `offline-packages/`: a package archive built from `elpa/`, as sources only,
+  so the other computer compiles them for its own Emacs.
+- `offline-fonts/`: JuliaMono and one Nerd Font (for the icons), taken from
+  the fonts installed here.
+- `BUNDLE-INFO`: date, Emacs version, commit and counts.
+
+## Install (on the offline computer)
+
+```bash
+tar -xzf dotemacs-offline-DATE.tar.gz
+dotemacs/offline/install.sh
+```
+
+The configuration goes to `~/.emacs.d`. If that folder already exists, the
+script stops: add `--force` to move it aside (to `~/.emacs.d.bak-DATE`), or
+give another folder, `dotemacs/offline/install.sh ~/dotemacs`, and start
+Emacs with `emacs --init-directory ~/dotemacs`.
+
+The script installs the fonts in `~/Library/Fonts` (macOS) or
+`~/.local/share/fonts` (Linux), then installs and compiles the packages (under
+a minute), with a log in `offline-install.log`.
+
+When `offline-packages/` is next to `init.el`, Emacs installs packages only
+from it and never contacts GNU ELPA or MELPA. Delete that folder to go back to
+the online archives.
+
+## Requirements and limits
+
+- Emacs 30 or later on the offline computer. The packages are those packed:
+  a much older or newer Emacs may need versions the bundle does not have.
+- Spell checking (jinx) compiles a module on first start, which needs a C
+  compiler and enchant. Without them it stays off.
+- External programs are not included: language servers (`lsp-servers.sh`),
+  ruff, shellcheck, pandoc, plantuml, LaTeX. Install them separately; the
+  configuration works without them.
+- Tree-sitter grammars are not included.
