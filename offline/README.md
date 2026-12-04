@@ -53,7 +53,9 @@ the online archives.
   a much older or newer Emacs may need versions the bundle does not have.
 - Spell checking (jinx) compiles a module on first start, which needs a C
   compiler and enchant. Without them it stays off.
-- External programs are not included: language servers (`lsp-servers.sh`),
-  ruff, shellcheck, pandoc, plantuml, LaTeX. Install them separately; the
-  configuration works without them.
+- External programs are not included: ruff, pandoc, plantuml, LaTeX.
+  Install them separately; the configuration works without them.
+- The language servers (and shellcheck) have their own archive: run
+  `./lsp-servers.sh pack` here and `./lsp-servers.sh unpack FILE` on the
+  offline computer (same OS and CPU, with node and python3).
 - Tree-sitter grammars are not included.
