@@ -29,11 +29,24 @@ spack:
   # out: Spack's 0.13 lags far behind tinymist's.
   - tools:
     - py-ruff
+  # Emacs itself.  30.2 is Spack's newest (init.el needs 30 or later).
+  # tree-sitter for the *-ts-mode modes, sqlite for the built-in sqlite
+  # support.  On macOS: the Cocoa GUI, installed as <prefix>/Applications/
+  # Emacs.app; native compilation is off because it would need a GCC built
+  # with libgccjit.  On Linux, often a cluster: terminal only, natively
+  # compiled.
+  - emacs:
+    - emacs@30.2 +treesitter +sqlite +tls gui=cocoa ~native
+    when: platform == 'darwin'
+  - emacs:
+    - emacs@30.2 +treesitter +sqlite +tls gui=none +native
+    when: platform == 'linux'
 
   specs:
   - $servers
   - $runtimes
   - $tools
+  - $emacs
 
   concretizer:
     unify: true

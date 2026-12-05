@@ -217,7 +217,12 @@
   :config
   ;; typst-ts-mode only checks for the grammar; this offers to build it
   ;; (see `treesit-auto-install-grammar').
-  (treesit-ensure-installed 'typst)
+  (if (fboundp 'treesit-ensure-installed)
+      (treesit-ensure-installed 'typst)
+    ;; Emacs 30 has no `treesit-ensure-installed'.
+    (unless (or (treesit-language-available-p 'typst)
+                (not (y-or-n-p "Build the tree-sitter grammar for Typst? ")))
+      (treesit-install-language-grammar 'typst)))
   (with-eval-after-load 'eglot
     (add-to-list 'eglot-server-programs '(typst-ts-mode . ("tinymist")))))
 
