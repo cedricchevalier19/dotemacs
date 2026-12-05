@@ -133,6 +133,12 @@
 ;; Smooth trackpad and mouse-wheel scrolling.
 (pixel-scroll-precision-mode)
 
+;; macOS with an AZERTY keyboard: the left Option key stays Meta, the right
+;; one types what macOS puts on it (@ # { } [ ] | \ ~ and accents).
+(when (eq system-type 'darwin)
+  (setq mac-option-modifier 'meta
+        mac-right-option-modifier 'none))
+
 ;; y/n instead of yes/no.
 (setq use-short-answers t)
 ;; Keep what another application copied when killing text in Emacs, and do
