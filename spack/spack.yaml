@@ -10,10 +10,12 @@
 spack:
   definitions:
   # clangd comes with clang (clang-tools-extra).  Everything clangd does not
-  # need is turned off to keep the build short.
+  # need is turned off to keep the build short.  targets=none still builds
+  # the host's backend (Spack always adds it); clangd only parses, and clang's
+  # front end knows every target (CUDA, HIP, --target=...) regardless.
   - servers:
     - llvm +clang ~flang ~lldb ~lld ~polly ~mlir ~lua ~python ~gold
-      ~libomptarget ~offload targets=aarch64,x86 libcxx=none libunwind=none
+      ~libomptarget ~offload targets=none libcxx=none libunwind=none
   # Spack's shellcheck downloads the official binary, but its table has no
   # macOS arm64 entry (it looks up "darwin-aarch64" while Python reports
   # "arm64"), so lsp-servers.sh downloads it on macOS.
