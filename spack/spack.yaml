@@ -1,0 +1,40 @@
+# Spack environment for the language servers and tools this configuration
+# uses.  `lsp-servers.sh spack` installs it and links its programs into
+# ~/opt/lsp-tools/bin; it can also be used on its own:
+#
+#   spack -e ~/.emacs.d/spack install
+#
+# Spack has no package for marksman, tinymist, bash-language-server,
+# docker-langserver or cmake-language-server: lsp-servers.sh downloads the
+# first two and installs the others with this environment's npm and Python.
+spack:
+  definitions:
+  # clangd comes with clang (clang-tools-extra).  Everything clangd does not
+  # need is turned off to keep the build short.
+  - servers:
+    - llvm +clang ~flang ~lldb ~lld ~polly ~mlir ~lua ~python ~gold
+      ~libomptarget ~offload targets=aarch64,x86 libcxx=none libunwind=none
+  # Spack's shellcheck downloads the official binary, but its table has no
+  # macOS arm64 entry (it looks up "darwin-aarch64" while Python reports
+  # "arm64"), so lsp-servers.sh downloads it on macOS.
+  - servers: [shellcheck]
+    when: platform == 'linux'
+  # Runtimes for the servers Spack does not package.  cmake-language-server
+  # declares Requires-Python <3.14.
+  - runtimes:
+    - node-js
+    - npm
+    - python@3.13
+  # Used by init.el directly (flymake and apheleia for Python).  typst is left
+  # out: Spack's 0.13 lags far behind tinymist's.
+  - tools:
+    - py-ruff
+
+  specs:
+  - $servers
+  - $runtimes
+  - $tools
+
+  concretizer:
+    unify: true
+  view: true
