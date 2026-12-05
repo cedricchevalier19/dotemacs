@@ -1,0 +1,36 @@
+name: Spack environment
+
+# Check that spack-emacs-env/spack.yaml concretizes on Linux (it builds
+# nothing). Only runs when the environment or this workflow changes.
+on:
+  push:
+    branches:
+      - master
+    paths:
+      - spack-emacs-env/**
+      - .github/workflows/spack-env.yml
+  pull_request:
+    branches:
+      - master
+    paths:
+      - spack-emacs-env/**
+      - .github/workflows/spack-env.yml
+  workflow_dispatch:
+
+jobs:
+  concretize:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    name: concretize (linux/${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Concretize in the Spack container
+        run: spack-emacs-env/check-linux.sh --arch ${{ matrix.arch }}

@@ -8,6 +8,9 @@
 #   lsp-servers.sh pack [-o FILE]   build an archive for a computer without
 #                                   internet access (same OS and CPU)
 #   lsp-servers.sh unpack FILE      install from that archive, offline
+#   lsp-servers.sh spack            install the Spack environment in
+#                                   spack-emacs-env/ and take what it
+#                                   provides from there
 #
 # Servers: marksman (Markdown), shellcheck (used by bash-language-server),
 # clangd (C/C++), tinymist (Typst), docker-langserver, bash-language-server and
@@ -25,6 +28,14 @@
 # marksman, shellcheck, clangd and tinymist are downloaded from their GitHub
 # releases.
 #
+# With `spack', the environment described in spack-emacs-env/spack.yaml
+# (next to this script, or $LSP_SPACK_ENV) is installed with `spack
+# install', and its clangd, shellcheck, ruff and rg (ripgrep) are linked
+# into the bin folder, replacing any on PATH.  Its node and Python run the npm servers
+# and cmake-language-server.
+# Spack has no package for marksman or tinymist, which are still downloaded,
+# nor for shellcheck on macOS arm64.
+#
 # Prerequisites: curl, tar with xz support and unzip (to install or pack);
 # npm (node when unpacking) for docker-langserver and bash-language-server;
 # python3 (3.8 or later; uv or pipx are used when present) for
@@ -32,6 +43,9 @@
 #
 # Environment:
 #   LSP_ROOT_TOOLS     install root (default ~/opt/lsp-tools)
+#   SPACK              spack command for `spack' (default: spack on PATH)
+#   LSP_SPACK_ENV      Spack environment folder (default: spack-emacs-env/
+#                      next to this script)
 #   MARKSMAN_RELEASE   SHELLCHECK_RELEASE   CLANGD_RELEASE   TINYMIST_RELEASE
 #                      override versions
 
@@ -63,13 +77,18 @@ WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
 PACK=0
+# Set by `spack': commands linked from the Spack environment, and the node
+# and python it provides.
+SPACK_PROVIDED=""
+SPACK_NODE=""
+SPACK_PYTHON_BIN=""
 INSTALLED=""
 SKIPPED=""
 FAILED=""
 
 log() { printf '==> %s\n' "$*"; }
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
-usage() { sed -n '6,10p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '6,13p' "$0" | sed 's/^# \{0,1\}//'; }
 
 # download URL DEST: fetch into the work dir, move into place only on success.
 download() {
@@ -147,7 +166,16 @@ npm_server() {
     command -v npm >/dev/null || die "npm is required for $1"
     npm install --prefix "$LSP_ROOT_TOOLS" --no-fund --no-audit "$1@latest"
     [ -x "$LSP_ROOT_TOOLS/node_modules/.bin/$2" ] || die "$1 did not provide $2"
-    ln -sf "../node_modules/.bin/$2" "$BIN/$2"
+    if [ -n "$SPACK_NODE" ]; then
+        # The script's `#!/usr/bin/env node' would find whatever node is on
+        # Emacs's PATH: run it with the Spack environment's node instead.
+        rm -f "$BIN/$2"
+        printf '#!/bin/sh\nexec "%s" "%s" "$@"\n' \
+            "$SPACK_NODE" "$LSP_ROOT_TOOLS/node_modules/.bin/$2" >"$BIN/$2"
+        chmod +x "$BIN/$2"
+    else
+        ln -sf "../node_modules/.bin/$2" "$BIN/$2"
+    fi
 }
 
 install_docker_langserver() { npm_server dockerfile-language-server-nodejs docker-langserver; }
@@ -168,7 +196,7 @@ find_python() {
 # cmake_venv [PIP-OPTIONS...]: install cmake-language-server into a venv.
 cmake_venv() {
     local python
-    python="$(find_python)" || die "cmake-language-server needs python3"
+    python="${SPACK_PYTHON_BIN:-$(find_python)}" || die "cmake-language-server needs python3"
     rm -rf "$LSP_ROOT_TOOLS/venv"
     "$python" -m venv "$LSP_ROOT_TOOLS/venv"
     # shellcheck disable=SC2086 # CMAKE_LS_REQS is a list of requirements
@@ -193,6 +221,8 @@ cmake_wheels() {
 install_cmake_language_server() {
     if [ "$PACK" = 1 ]; then
         cmake_wheels
+    elif [ -n "$SPACK_PYTHON_BIN" ]; then
+        cmake_venv
     elif command -v uv >/dev/null; then
         UV_TOOL_DIR="$LSP_ROOT_TOOLS/uv-tools" UV_TOOL_BIN_DIR="$BIN" \
             uv tool install --force --python '>=3.8,<3.14' --with 'pygls<2' cmake-language-server
@@ -224,6 +254,7 @@ step() {
 # (when packing, only if already in the archive), otherwise install it.
 run() {
     local cmd="$1" found
+    case " $SPACK_PROVIDED " in *" $cmd "*) return ;; esac
     if [ "$PACK" = 1 ]; then
         found="$(PATH="$BIN" command -v "$cmd" || true)"
     else
@@ -323,7 +354,68 @@ unpack() {
     [ -z "$FAILED" ]
 }
 
+# spack_prefix PACKAGE: install prefix of PACKAGE in the environment, if any.
+spack_prefix() {
+    "$SPACK" -e "$SPACK_ENV_DIR" find --format '{prefix}' "$1" 2>/dev/null | head -n 1 || true
+}
+
+# spack_link COMMAND PACKAGE: link COMMAND from PACKAGE's prefix into bin.
+spack_link() {
+    local prefix
+    prefix="$(spack_prefix "$2")"
+    if [ -n "$prefix" ] && [ -x "$prefix/bin/$1" ]; then
+        ln -sf "$prefix/bin/$1" "$BIN/$1"
+        log "$1: linked from Spack ($prefix)"
+        SPACK_PROVIDED="$SPACK_PROVIDED $1"
+        INSTALLED="$INSTALLED $1(spack)"
+    fi
+}
+
+spack_install() {
+    local node_prefix npm_prefix python_prefix p
+    SPACK="${SPACK:-spack}"
+    command -v "$SPACK" >/dev/null || die "spack not found: put it on PATH or set SPACK"
+    SPACK_ENV_DIR="${LSP_SPACK_ENV:-$(cd "$(dirname "$0")" && pwd)/spack-emacs-env}"
+    [ -f "$SPACK_ENV_DIR/spack.yaml" ] || die "no spack.yaml in $SPACK_ENV_DIR"
+    BIN="$LSP_ROOT_TOOLS/bin"
+    mkdir -p "$BIN"
+
+    log "installing the Spack environment in $SPACK_ENV_DIR"
+    "$SPACK" -e "$SPACK_ENV_DIR" install
+
+    spack_link clangd llvm
+    spack_link shellcheck shellcheck
+    spack_link ruff py-ruff
+    spack_link rg ripgrep
+
+    node_prefix="$(spack_prefix node-js)"
+    npm_prefix="$(spack_prefix npm)"
+    if [ -n "$node_prefix" ] && [ -x "$node_prefix/bin/node" ]; then
+        SPACK_NODE="$node_prefix/bin/node"
+        PATH="$node_prefix/bin:$PATH"
+    fi
+    if [ -n "$npm_prefix" ] && [ -x "$npm_prefix/bin/npm" ]; then
+        PATH="$npm_prefix/bin:$PATH"
+    fi
+    python_prefix="$(spack_prefix python)"
+    if [ -n "$python_prefix" ]; then
+        # A Spack build has python3; an external may only have python3.X.
+        for p in "$python_prefix"/bin/python3 "$python_prefix"/bin/python3.[0-9]*; do
+            case "$p" in *-config) continue ;; esac
+            if [ -x "$p" ]; then
+                SPACK_PYTHON_BIN="$p"
+                break
+            fi
+        done
+    fi
+
+    install_all
+    summary
+    [ -z "$FAILED" ]
+}
+
 case "${1:-}" in
+    spack) spack_install ;;
     "") BIN="$LSP_ROOT_TOOLS/bin"; install_all; summary; [ -z "$FAILED" ] ;;
     pack) shift; pack "$@" ;;
     unpack) shift; unpack "$@" ;;
