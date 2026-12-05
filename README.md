@@ -18,14 +18,15 @@ Configuration for Emacs 31, built with `package.el` and `use-package`.
   archive (about 150 MB) with every server, and `lsp-servers.sh unpack FILE`
   installs it there; both computers need the same OS and CPU, and the
   offline one needs node and python3.
-  `lsp-servers.sh spack` installs the Spack environment in `spack/` instead
-  and takes clangd, shellcheck (Linux), ruff, node and Python from it;
-  marksman and tinymist, which Spack does not package, are still downloaded.
-- `spack/spack.yaml`: the Spack environment for the language servers and
-  tools, and Emacs 30.2 itself (Cocoa GUI on macOS, in
+  `lsp-servers.sh spack` installs the Spack environment in
+  `spack-emacs-env/` instead and takes clangd, shellcheck (Linux), ruff,
+  node and Python from it; marksman and tinymist, which Spack does not
+  package, are still downloaded.
+- `spack-emacs-env/spack.yaml`: the Spack environment for the language
+  servers and tools, and Emacs 30.2 itself (Cocoa GUI on macOS, in
   `<prefix>/Applications/Emacs.app`; terminal and natively compiled on
-  Linux). Usable on its own with `spack -e spack install`. It builds LLVM
-  and Rust from source, so the first install takes hours.
+  Linux). Usable on its own with `spack -e spack-emacs-env install`. It
+  builds LLVM and Rust from source, so the first install takes hours.
 - `offline/`: packs the configuration with its packages and fonts into one
   archive for a computer without internet access (see `offline/README.md`).
 

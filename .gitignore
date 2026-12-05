@@ -24,6 +24,6 @@ offline-fonts/
 offline-install.log
 BUNDLE-INFO
 
-# Spack environment state (spack/spack.yaml is the description)
-spack/.spack-env/
-spack/spack.lock
+# Spack environment state (spack-emacs-env/spack.yaml is the description)
+spack-emacs-env/.spack-env/
+spack-emacs-env/spack.lock

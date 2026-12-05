@@ -8,8 +8,9 @@
 #   lsp-servers.sh pack [-o FILE]   build an archive for a computer without
 #                                   internet access (same OS and CPU)
 #   lsp-servers.sh unpack FILE      install from that archive, offline
-#   lsp-servers.sh spack            install the Spack environment in spack/
-#                                   and take what it provides from there
+#   lsp-servers.sh spack            install the Spack environment in
+#                                   spack-emacs-env/ and take what it
+#                                   provides from there
 #
 # Servers: marksman (Markdown), shellcheck (used by bash-language-server),
 # clangd (C/C++), tinymist (Typst), docker-langserver, bash-language-server and
@@ -27,10 +28,11 @@
 # marksman, shellcheck, clangd and tinymist are downloaded from their GitHub
 # releases.
 #
-# With `spack', the environment described in spack/spack.yaml (next to this
-# script, or $LSP_SPACK_ENV) is installed with `spack install', and its
-# clangd, shellcheck and ruff are linked into the bin folder, replacing any
-# on PATH.  Its node and Python run the npm servers and cmake-language-server.
+# With `spack', the environment described in spack-emacs-env/spack.yaml
+# (next to this script, or $LSP_SPACK_ENV) is installed with `spack
+# install', and its clangd, shellcheck and ruff are linked into the bin
+# folder, replacing any on PATH.  Its node and Python run the npm servers
+# and cmake-language-server.
 # Spack has no package for marksman or tinymist, which are still downloaded,
 # nor for shellcheck on macOS arm64.
 #
@@ -42,8 +44,8 @@
 # Environment:
 #   LSP_ROOT_TOOLS     install root (default ~/opt/lsp-tools)
 #   SPACK              spack command for `spack' (default: spack on PATH)
-#   LSP_SPACK_ENV      Spack environment folder (default: spack/ next to
-#                      this script)
+#   LSP_SPACK_ENV      Spack environment folder (default: spack-emacs-env/
+#                      next to this script)
 #   MARKSMAN_RELEASE   SHELLCHECK_RELEASE   CLANGD_RELEASE   TINYMIST_RELEASE
 #                      override versions
 
@@ -86,7 +88,7 @@ FAILED=""
 
 log() { printf '==> %s\n' "$*"; }
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
-usage() { sed -n '6,12p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '6,13p' "$0" | sed 's/^# \{0,1\}//'; }
 
 # download URL DEST: fetch into the work dir, move into place only on success.
 download() {
@@ -373,7 +375,7 @@ spack_install() {
     local node_prefix npm_prefix python_prefix p
     SPACK="${SPACK:-spack}"
     command -v "$SPACK" >/dev/null || die "spack not found: put it on PATH or set SPACK"
-    SPACK_ENV_DIR="${LSP_SPACK_ENV:-$(cd "$(dirname "$0")" && pwd)/spack}"
+    SPACK_ENV_DIR="${LSP_SPACK_ENV:-$(cd "$(dirname "$0")" && pwd)/spack-emacs-env}"
     [ -f "$SPACK_ENV_DIR/spack.yaml" ] || die "no spack.yaml in $SPACK_ENV_DIR"
     BIN="$LSP_ROOT_TOOLS/bin"
     mkdir -p "$BIN"

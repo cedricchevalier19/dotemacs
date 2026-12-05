@@ -2,7 +2,7 @@
 # uses.  `lsp-servers.sh spack` installs it and links its programs into
 # ~/opt/lsp-tools/bin; it can also be used on its own:
 #
-#   spack -e ~/.emacs.d/spack install
+#   spack -e ~/.emacs.d/spack-emacs-env install
 #
 # Spack has no package for marksman, tinymist, bash-language-server,
 # docker-langserver or cmake-language-server: lsp-servers.sh downloads the
