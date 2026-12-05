@@ -268,8 +268,11 @@
                                   "/usr/share/java/ditaa.jar"
                                   org-ditaa-jar-path)))
   (setq org-plantuml-jar-path my/plantuml-jar)
-  (when (executable-find "plantuml")
-    (setq org-plantuml-exec-mode 'plantuml)))
+  ;; Babel runs the command through a shell, which searches PATH and not
+  ;; `exec-path' (where ~/opt/lsp-tools/bin is): give it the full path.
+  (when-let* ((plantuml (executable-find "plantuml")))
+    (setq org-plantuml-exec-mode 'plantuml
+          org-plantuml-executable-path plantuml)))
 
 ;;;;; Org-Latex
 (with-eval-after-load 'ox-latex
