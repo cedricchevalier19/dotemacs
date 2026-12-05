@@ -23,7 +23,8 @@ Configuration for Emacs 31, built with `package.el` and `use-package`.
   marksman and tinymist, which Spack does not package, are still downloaded.
 - `spack/spack.yaml`: the Spack environment for the language servers and
   tools, and Emacs 30.2 itself (Cocoa GUI on macOS, in
-  `<prefix>/Applications/Emacs.app`; GTK and natively compiled on Linux). Usable on its own with `spack -e spack install`. It builds LLVM
+  `<prefix>/Applications/Emacs.app`; terminal and natively compiled on
+  Linux). Usable on its own with `spack -e spack install`. It builds LLVM
   and Rust from source, so the first install takes hours.
 - `offline/`: packs the configuration with its packages and fonts into one
   archive for a computer without internet access (see `offline/README.md`).
