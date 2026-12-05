@@ -28,11 +28,13 @@ spack:
     - npm
     - python@3.13
   # Used by init.el directly: ruff by flymake and apheleia for Python,
-  # ripgrep by consult-ripgrep and dumb-jump.  typst is left out: Spack's
-  # 0.13 lags far behind tinymist's.
+  # ripgrep by consult-ripgrep and dumb-jump, plantuml by plantuml-mode and
+  # Org babel (it brings Java and Graphviz).  typst is left out: Spack's 0.13
+  # lags far behind tinymist's.
   - tools:
     - py-ruff
     - ripgrep
+    - plantuml
   # Emacs itself.  30.2 is Spack's newest (init.el needs 30 or later).
   # tree-sitter for the *-ts-mode modes, sqlite for the built-in sqlite
   # support.  On macOS: the Cocoa GUI, installed as <prefix>/Applications/

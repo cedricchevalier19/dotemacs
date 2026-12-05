@@ -33,9 +33,10 @@
 # (next to this script, or $LSP_SPACK_ENV) is installed with `spack
 # install', and its clangd, shellcheck, ruff and rg (ripgrep) are linked
 # into the bin folder, replacing any on PATH.  Its node and Python run the
-# npm servers and cmake-language-server.  marksman, tinymist and plantuml
-# are still downloaded, as is shellcheck on macOS arm64 (Spack's package has
-# no build for it).
+# npm servers and cmake-language-server, and bin/plantuml runs its PlantUML
+# jar with its Java and Graphviz.  marksman and tinymist are still
+# downloaded, as is shellcheck on macOS arm64 (Spack's package has no build
+# for it).
 #
 # Prerequisites: curl, tar with xz support and unzip (to install or pack);
 # npm (node when unpacking) for docker-langserver and bash-language-server;
@@ -308,6 +309,8 @@ summary() {
     echo "Installed:${INSTALLED:- none}"
     echo "Skipped:  ${SKIPPED:- none}"
     echo "Failed:   ${FAILED:- none}"
+    # Not for a Spack plantuml: its wrapper uses Spack's Java and dot.
+    case " $SPACK_PROVIDED " in *" plantuml "*) return 0 ;; esac
     if [ "$PACK" != 1 ] && [ -x "$BIN/plantuml" ] && [ -f "$LSP_ROOT_TOOLS/plantuml/plantuml.jar" ]; then
         # `java' can exist and still not run: macOS ships a placeholder.
         java -version >/dev/null 2>&1 ||
@@ -400,6 +403,37 @@ spack_link() {
     fi
 }
 
+# Spack's own bin/plantuml only works in an activated environment (it needs
+# java on PATH and PLANTUML_JAR_LOCATION), so write one with full paths to
+# the environment's jar, Java and dot, and link the jar where init.el looks.
+spack_plantuml() {
+    local prefix java="" dot="" p
+    prefix="$(spack_prefix plantuml)"
+    [ -n "$prefix" ] && [ -f "$prefix/bin/plantuml.jar" ] || return 0
+    for p in "$(spack_prefix openjdk)"/bin/java "$(spack_prefix openjdk)"/Contents/Home/bin/java; do
+        if [ -x "$p" ]; then java="$p"; break; fi
+    done
+    if [ -z "$java" ]; then
+        log "plantuml: no openjdk in the Spack environment, using java from PATH"
+        java=java
+    fi
+    p="$(spack_prefix graphviz)"
+    [ -n "$p" ] && [ -x "$p/bin/dot" ] && dot="$p/bin/dot"
+    mkdir -p "$LSP_ROOT_TOOLS/plantuml"
+    ln -sf "$prefix/bin/plantuml.jar" "$LSP_ROOT_TOOLS/plantuml/plantuml.jar"
+    rm -f "$BIN/plantuml"
+    {
+        echo '#!/bin/sh'
+        echo '# Written by lsp-servers.sh spack: PlantUML from the Spack environment.'
+        [ -z "$dot" ] || printf 'GRAPHVIZ_DOT="%s"; export GRAPHVIZ_DOT\n' "$dot"
+        printf 'exec "%s" -Djava.awt.headless=true -jar "%s" "$@"\n' "$java" "$prefix/bin/plantuml.jar"
+    } >"$BIN/plantuml"
+    chmod +x "$BIN/plantuml"
+    log "plantuml: from Spack ($prefix)"
+    SPACK_PROVIDED="$SPACK_PROVIDED plantuml"
+    INSTALLED="$INSTALLED plantuml(spack)"
+}
+
 spack_install() {
     local node_prefix npm_prefix python_prefix p
     SPACK="${SPACK:-spack}"
@@ -416,6 +450,7 @@ spack_install() {
     spack_link shellcheck shellcheck
     spack_link ruff py-ruff
     spack_link rg ripgrep
+    spack_plantuml
 
     node_prefix="$(spack_prefix node-js)"
     npm_prefix="$(spack_prefix npm)"
