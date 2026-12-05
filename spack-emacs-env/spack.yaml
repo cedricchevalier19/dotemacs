@@ -53,5 +53,7 @@ spack:
   - $emacs
 
   concretizer:
-    unify: true
+    # Not `true`: on Linux, emacs +native needs a GCC built with libgccjit,
+    # which cannot be the same gcc as the system compiler used for the rest.
+    unify: when_possible
   view: true

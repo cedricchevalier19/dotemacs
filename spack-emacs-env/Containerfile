@@ -1,0 +1,11 @@
+# Linux image with Spack, for checking that spack.yaml concretizes on Linux
+# (its `when: platform == 'linux'` parts cannot be checked from macOS).
+# Used by check-linux.sh; builds nothing from spack.yaml.
+FROM spack/ubuntu-noble:1.2.2
+
+# Do the slow one-time steps when the image is built, not on every check:
+# bootstrap the solver (clingo), fetch the builtin package repository and
+# register the image's compilers.
+RUN spack bootstrap now \
+ && spack info zlib >/dev/null \
+ && spack compiler find
