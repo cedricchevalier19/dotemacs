@@ -14,17 +14,18 @@ Configuration for Emacs 31, built with `package.el` and `use-package`.
   section was. The org file paths stay at the top of `init.el`.
 - `local/`: machine-specific files that are not in git: `custom.el` (written
   by Customize) and an optional `email.el`.
-- `lsp-servers.sh`: installs the language servers eglot uses into
-  `~/opt/lsp-tools/bin` (set `LSP_ROOT_TOOLS` to change it), skipping any
-  already on PATH. Runs on macOS and Linux; needs npm and python3.
+- `lsp-servers.sh`: installs the language servers eglot uses, and
+  PlantUML, into `~/opt/lsp-tools/bin` (set `LSP_ROOT_TOOLS` to change it),
+  skipping any already on PATH. Runs on macOS and Linux; needs npm and
+  python3, and Java (plus Graphviz for most diagrams) to run PlantUML.
   For a computer without internet access, `lsp-servers.sh pack` writes an
-  archive (about 150 MB) with every server, and `lsp-servers.sh unpack FILE`
+  archive (about 210 MB) with all of them, and `lsp-servers.sh unpack FILE`
   installs it there; both computers need the same OS and CPU, and the
-  offline one needs node and python3.
+  offline one needs node, python3 and Java.
   `lsp-servers.sh spack` installs the Spack environment in
   `spack-emacs-env/` instead and takes clangd, shellcheck (Linux), ruff,
-  ripgrep, node and Python from it; marksman and tinymist, which Spack does
-  not package, are still downloaded.
+  ripgrep, PlantUML (with its Java and Graphviz), node and Python from it;
+  marksman and tinymist, which Spack does not package, are still downloaded.
 - `spack-emacs-env/spack.yaml`: the Spack environment for the language
   servers and tools, and Emacs 30.2 itself (Cocoa GUI on macOS, in
   `<prefix>/Applications/Emacs.app`; terminal and natively compiled on

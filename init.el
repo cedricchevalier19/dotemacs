@@ -71,7 +71,9 @@
 (defconst my/plantuml-jar
   (my/first-existing-file "/usr/share/plantuml/plantuml.jar"
                           "/opt/homebrew/opt/plantuml/libexec/plantuml.jar"
-                          "/usr/local/opt/plantuml/libexec/plantuml.jar")
+                          "/usr/local/opt/plantuml/libexec/plantuml.jar"
+                          ;; Installed by lsp-servers.sh (also offline).
+                          "~/opt/lsp-tools/plantuml/plantuml.jar")
   "PlantUML jar, used when there is no `plantuml' executable.")
 
 ;;; Generic

@@ -15,7 +15,8 @@
 # Servers: marksman (Markdown), shellcheck (used by bash-language-server),
 # clangd (C/C++), tinymist (Typst), docker-langserver, bash-language-server and
 # cmake-language-server.  rust-analyzer comes from rustup, as described in
-# the Rust section of init.el.
+# the Rust section of init.el.  Also plantuml (diagrams in plantuml-mode and
+# Org babel): its jar, with a bin/plantuml wrapper.
 #
 # When installing, a server already found on PATH is skipped, so re-running
 # the script is cheap and never shadows a system install.  `pack' ignores
@@ -25,21 +26,23 @@
 #   - macOS arm64 and x86_64.
 #   - Linux x86_64, and aarch64 except clangd (install it with the system
 #     package manager, e.g. `apt install clangd').
-# marksman, shellcheck, clangd and tinymist are downloaded from their GitHub
-# releases.
+# marksman, shellcheck, clangd, tinymist and plantuml are downloaded from
+# their GitHub releases.
 #
 # With `spack', the environment described in spack-emacs-env/spack.yaml
 # (next to this script, or $LSP_SPACK_ENV) is installed with `spack
 # install', and its clangd, shellcheck, ruff and rg (ripgrep) are linked
-# into the bin folder, replacing any on PATH.  Its node and Python run the npm servers
-# and cmake-language-server.
-# Spack has no package for marksman or tinymist, which are still downloaded,
-# nor for shellcheck on macOS arm64.
+# into the bin folder, replacing any on PATH.  Its node and Python run the
+# npm servers and cmake-language-server, and bin/plantuml runs its PlantUML
+# jar with its Java and Graphviz.  marksman and tinymist are still
+# downloaded, as is shellcheck on macOS arm64 (Spack's package has no build
+# for it).
 #
 # Prerequisites: curl, tar with xz support and unzip (to install or pack);
 # npm (node when unpacking) for docker-langserver and bash-language-server;
 # python3 (3.8 or later; uv or pipx are used when present) for
-# cmake-language-server.
+# cmake-language-server; Java (a JRE, 11 or later) to run plantuml, and
+# Graphviz (dot) for most of its diagram types.
 #
 # Environment:
 #   LSP_ROOT_TOOLS     install root (default ~/opt/lsp-tools)
@@ -47,7 +50,7 @@
 #   LSP_SPACK_ENV      Spack environment folder (default: spack-emacs-env/
 #                      next to this script)
 #   MARKSMAN_RELEASE   SHELLCHECK_RELEASE   CLANGD_RELEASE   TINYMIST_RELEASE
-#                      override versions
+#   PLANTUML_RELEASE   override versions
 
 set -euo pipefail
 
@@ -57,6 +60,7 @@ MARKSMAN_RELEASE="${MARKSMAN_RELEASE:-2026-02-08}"
 SHELLCHECK_RELEASE="${SHELLCHECK_RELEASE:-v0.12.0}"
 CLANGD_RELEASE="${CLANGD_RELEASE:-23.1.0}"
 TINYMIST_RELEASE="${TINYMIST_RELEASE:-v0.15.14}"
+PLANTUML_RELEASE="${PLANTUML_RELEASE:-v1.2026.10}"
 
 # cmake-language-server 0.1.11 (its latest release) breaks with pygls 2: it
 # imports pygls.server.LanguageServer, so pygls is pinned.  It also declares
@@ -158,6 +162,23 @@ install_tinymist() {
     download "https://github.com/Myriad-Dreamin/tinymist/releases/download/$TINYMIST_RELEASE/$asset" "$WORK/tinymist"
     chmod +x "$WORK/tinymist"
     mv "$WORK/tinymist" "$BIN/tinymist"
+}
+
+# The jar runs anywhere with Java.  bin/plantuml finds it relative to
+# itself, so it still works after `unpack' into another root.
+install_plantuml() {
+    local version="${PLANTUML_RELEASE#v}"
+    download "https://github.com/plantuml/plantuml/releases/download/$PLANTUML_RELEASE/plantuml-$version.jar" "$WORK/plantuml.jar"
+    chmod 644 "$WORK/plantuml.jar"
+    mkdir -p "$LSP_ROOT_TOOLS/plantuml"
+    mv "$WORK/plantuml.jar" "$LSP_ROOT_TOOLS/plantuml/plantuml.jar"
+    rm -f "$BIN/plantuml"
+    cat >"$BIN/plantuml" <<'EOF'
+#!/bin/sh
+# Installed by lsp-servers.sh: run the PlantUML jar next to this folder.
+exec java -jar "$(cd "$(dirname "$0")/.." && pwd)/plantuml/plantuml.jar" "$@"
+EOF
+    chmod +x "$BIN/plantuml"
 }
 
 # npm_server PACKAGE COMMAND: link the command from node_modules/.bin, which
@@ -276,6 +297,7 @@ install_all() {
     run shellcheck install_shellcheck
     run clangd install_clangd
     run tinymist install_tinymist
+    run plantuml install_plantuml
     run docker-langserver install_docker_langserver
     run bash-language-server install_bash_language_server
     run cmake-language-server install_cmake_language_server
@@ -287,6 +309,15 @@ summary() {
     echo "Installed:${INSTALLED:- none}"
     echo "Skipped:  ${SKIPPED:- none}"
     echo "Failed:   ${FAILED:- none}"
+    # Not for a Spack plantuml: its wrapper uses Spack's Java and dot.
+    case " $SPACK_PROVIDED " in *" plantuml "*) return 0 ;; esac
+    if [ "$PACK" != 1 ] && [ -x "$BIN/plantuml" ] && [ -f "$LSP_ROOT_TOOLS/plantuml/plantuml.jar" ]; then
+        # `java' can exist and still not run: macOS ships a placeholder.
+        java -version >/dev/null 2>&1 ||
+            echo "Note: plantuml needs Java (a JRE, 11 or later), which does not run here."
+        command -v dot >/dev/null ||
+            echo "Note: most plantuml diagrams also need Graphviz (dot), not found on PATH."
+    fi
 }
 
 pack() {
@@ -314,6 +345,7 @@ marksman: $MARKSMAN_RELEASE
 shellcheck: $SHELLCHECK_RELEASE
 clangd: $CLANGD_RELEASE
 tinymist: $TINYMIST_RELEASE
+plantuml: $PLANTUML_RELEASE
 npm servers: $(cd "$stage" && npm ls --depth=0 2>/dev/null | sed -n '1!s/^[^ ]* //p' | tr '\n' ' ')
 cmake-language-server: wheels for Python 3.9-3.15
 Missing:${FAILED:- none}
@@ -371,6 +403,37 @@ spack_link() {
     fi
 }
 
+# Spack's own bin/plantuml only works in an activated environment (it needs
+# java on PATH and PLANTUML_JAR_LOCATION), so write one with full paths to
+# the environment's jar, Java and dot, and link the jar where init.el looks.
+spack_plantuml() {
+    local prefix java="" dot="" p
+    prefix="$(spack_prefix plantuml)"
+    [ -n "$prefix" ] && [ -f "$prefix/bin/plantuml.jar" ] || return 0
+    for p in "$(spack_prefix openjdk)"/bin/java "$(spack_prefix openjdk)"/Contents/Home/bin/java; do
+        if [ -x "$p" ]; then java="$p"; break; fi
+    done
+    if [ -z "$java" ]; then
+        log "plantuml: no openjdk in the Spack environment, using java from PATH"
+        java=java
+    fi
+    p="$(spack_prefix graphviz)"
+    [ -n "$p" ] && [ -x "$p/bin/dot" ] && dot="$p/bin/dot"
+    mkdir -p "$LSP_ROOT_TOOLS/plantuml"
+    ln -sf "$prefix/bin/plantuml.jar" "$LSP_ROOT_TOOLS/plantuml/plantuml.jar"
+    rm -f "$BIN/plantuml"
+    {
+        echo '#!/bin/sh'
+        echo '# Written by lsp-servers.sh spack: PlantUML from the Spack environment.'
+        [ -z "$dot" ] || printf 'GRAPHVIZ_DOT="%s"; export GRAPHVIZ_DOT\n' "$dot"
+        printf 'exec "%s" -Djava.awt.headless=true -jar "%s" "$@"\n' "$java" "$prefix/bin/plantuml.jar"
+    } >"$BIN/plantuml"
+    chmod +x "$BIN/plantuml"
+    log "plantuml: from Spack ($prefix)"
+    SPACK_PROVIDED="$SPACK_PROVIDED plantuml"
+    INSTALLED="$INSTALLED plantuml(spack)"
+}
+
 spack_install() {
     local node_prefix npm_prefix python_prefix p
     SPACK="${SPACK:-spack}"
@@ -387,6 +450,7 @@ spack_install() {
     spack_link shellcheck shellcheck
     spack_link ruff py-ruff
     spack_link rg ripgrep
+    spack_plantuml
 
     node_prefix="$(spack_prefix node-js)"
     npm_prefix="$(spack_prefix npm)"
