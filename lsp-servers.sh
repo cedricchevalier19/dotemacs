@@ -30,8 +30,8 @@
 #
 # With `spack', the environment described in spack-emacs-env/spack.yaml
 # (next to this script, or $LSP_SPACK_ENV) is installed with `spack
-# install', and its clangd, shellcheck and ruff are linked into the bin
-# folder, replacing any on PATH.  Its node and Python run the npm servers
+# install', and its clangd, shellcheck, ruff and rg (ripgrep) are linked
+# into the bin folder, replacing any on PATH.  Its node and Python run the npm servers
 # and cmake-language-server.
 # Spack has no package for marksman or tinymist, which are still downloaded,
 # nor for shellcheck on macOS arm64.
@@ -386,6 +386,7 @@ spack_install() {
     spack_link clangd llvm
     spack_link shellcheck shellcheck
     spack_link ruff py-ruff
+    spack_link rg ripgrep
 
     node_prefix="$(spack_prefix node-js)"
     npm_prefix="$(spack_prefix npm)"

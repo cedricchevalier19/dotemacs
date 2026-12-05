@@ -20,8 +20,8 @@ Configuration for Emacs 31, built with `package.el` and `use-package`.
   offline one needs node and python3.
   `lsp-servers.sh spack` installs the Spack environment in
   `spack-emacs-env/` instead and takes clangd, shellcheck (Linux), ruff,
-  node and Python from it; marksman and tinymist, which Spack does not
-  package, are still downloaded.
+  ripgrep, node and Python from it; marksman and tinymist, which Spack does
+  not package, are still downloaded.
 - `spack-emacs-env/spack.yaml`: the Spack environment for the language
   servers and tools, and Emacs 30.2 itself (Cocoa GUI on macOS, in
   `<prefix>/Applications/Emacs.app`; terminal and natively compiled on
