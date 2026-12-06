@@ -109,6 +109,43 @@
 (setq custom-file (expand-file-name "local/custom.el" user-emacs-directory))
 (load custom-file 'noerror 'nomessage)
 
+;;;; Editing defaults
+;; Built-in behavior that is off by default.
+
+;; Typing over the selection replaces it.
+(delete-selection-mode)
+;; After a repeatable command, its last key repeats it without the prefix:
+;; `C-x o o o', `C-x { { {', `M-g n n', `C-x u u'...
+(repeat-mode)
+;; Buffers follow their files when they change on disk (git checkouts,
+;; formatters run outside Emacs); Dired buffers too.
+(setq global-auto-revert-non-file-buffers t
+      auto-revert-verbose nil)
+(global-auto-revert-mode)
+;; Reopen files where they were left.
+(save-place-mode)
+;; Undo and redo window-layout changes with `C-c <left>' and `C-c <right>'.
+(winner-mode)
+;; `M-o' instead of `C-x o' (`repeat-mode' makes `o' repeat it as well).
+(keymap-global-set "M-o" #'other-window)
+;; A right-click menu suited to the place clicked.
+(context-menu-mode)
+;; Smooth trackpad and mouse-wheel scrolling.
+(pixel-scroll-precision-mode)
+
+;; macOS with an AZERTY keyboard: the left Option key stays Meta, the right
+;; one types what macOS puts on it (@ # { } [ ] | \ ~ and accents).
+(when (eq system-type 'darwin)
+  (setq mac-option-modifier 'meta
+        mac-right-option-modifier 'none))
+
+;; y/n instead of yes/no.
+(setq use-short-answers t)
+;; Keep what another application copied when killing text in Emacs, and do
+;; not fill the kill ring with repeats.
+(setq save-interprogram-paste-before-kill t
+      kill-do-not-save-duplicates t)
+
 ;;; Programming
 
 ;;;; Formatting
@@ -162,6 +199,22 @@
 (use-package magit
   :bind (("C-x g" . magit-status)))
 
+;; TODO, FIXME, HACK... comments: highlighted in code and text buffers, with
+;; `M-g t' / `M-g T' to go to the next / previous one and `M-s t' to list
+;; them in the buffer.
+(use-package hl-todo
+  :hook (emacs-startup . global-hl-todo-mode)
+  :bind (:map hl-todo-mode-map
+              ("M-g t" . hl-todo-next)
+              ("M-g T" . hl-todo-previous)
+              ("M-s t" . hl-todo-occur)))
+
+;; The same comments for the whole repository, in a section of
+;; `magit-status' (found with ripgrep, or git grep without it).
+(use-package magit-todos
+  :after magit
+  :config (magit-todos-mode))
+
 ;;;;; Current modifications
 
 (use-package diff-hl
@@ -200,9 +253,33 @@
 ;;;; Markdown
 ;; Needs `pandoc'
 
+;; GitHub Flavored Markdown (`gfm-mode', a variant of `markdown-mode') for
+;; every file: task lists, tables and fenced code blocks are highlighted as
+;; GitHub shows them, and the `markdown-mode' hooks (obsidian) still run.
 (use-package markdown-mode
-  :mode ("\\.markdown\\'" "\\.md\\'")
+  :mode (("\\.markdown\\'" . gfm-mode)
+         ("\\.md\\'" . gfm-mode))
   :custom (markdown-command "pandoc"))
+
+;; A table of contents of the headings: `C-c C-x t' inserts it at point, or
+;; updates it; saving the file updates a table already there.
+(use-package markdown-toc
+  :defer t
+  :init
+  (defun my/markdown-toc-refresh ()
+    "Update the table of contents, if the buffer has one."
+    (when (save-excursion
+            (goto-char (point-min))
+            (search-forward "<!-- markdown-toc start" nil t))
+      (require 'markdown-toc)
+      (markdown-toc-refresh-toc)))
+  (defun my/markdown-toc-refresh-on-save ()
+    "Update the table of contents, if the buffer has one, when saving."
+    (add-hook 'before-save-hook #'my/markdown-toc-refresh nil t))
+  (add-hook 'markdown-mode-hook #'my/markdown-toc-refresh-on-save)
+  (with-eval-after-load 'markdown-mode
+    (keymap-set markdown-mode-map "C-c C-x t"
+                #'markdown-toc-generate-or-refresh-toc)))
 
 ;;;; Typst
 ;; Needs `typst' to compile. The tree-sitter grammar is built on first use
@@ -465,6 +542,16 @@
 (use-package multiple-cursors
   :bind (("C-S-c C-S-c" . mc/edit-lines)))
 
+;;;; Avy
+;; Jump to any visible text: `C-:', type a few characters of the target,
+;; then the letters shown on it.  In isearch, `C-:' jumps to a match.
+(use-package avy
+  :bind (("C-:" . avy-goto-char-timer)
+         ("M-g w" . avy-goto-word-1)
+         ("M-g l" . avy-goto-line)
+         :map isearch-mode-map
+         ("C-:" . avy-isearch)))
+
 ;;;; Dimmer
 ;; https://github.com/gonewest818/dimmer.el
 
@@ -712,6 +799,14 @@
   :hook
   (embark-collect-mode . consult-preview-at-point-mode))
 
+;; Edit grep results in place: `M-s r' (consult-ripgrep), `C-.' E
+;; (embark-export) for a grep buffer, `C-c C-p' to edit it, `C-c C-c' to
+;; write every change back to its file.
+(use-package wgrep
+  :defer t
+  :custom
+  (wgrep-auto-save-buffer t))
+
 ;;;;; Vertigo
 ;; Enable vertico
 (use-package vertico
@@ -730,6 +825,17 @@
   ;; Optionally enable cycling for `vertico-next' and `vertico-previous'.
   ;; (setq vertico-cycle t)
   )
+
+;; Comes with vertico. In file prompts, DEL deletes a whole directory and
+;; typing `~/' or `/' after a path starts over from there.
+(use-package vertico-directory
+  :ensure nil
+  :after vertico
+  :bind (:map vertico-map
+              ("RET" . vertico-directory-enter)
+              ("DEL" . vertico-directory-delete-char)
+              ("M-DEL" . vertico-directory-delete-word))
+  :hook (rfn-eshadow-update-overlay . vertico-directory-tidy))
 
 ;; Persist history over Emacs restarts. Vertico sorts by history position.
 (use-package savehist
