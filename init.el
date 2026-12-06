@@ -199,6 +199,22 @@
 (use-package magit
   :bind (("C-x g" . magit-status)))
 
+;; TODO, FIXME, HACK... comments: highlighted in code and text buffers, with
+;; `M-g t' / `M-g T' to go to the next / previous one and `M-s t' to list
+;; them in the buffer.
+(use-package hl-todo
+  :hook (emacs-startup . global-hl-todo-mode)
+  :bind (:map hl-todo-mode-map
+              ("M-g t" . hl-todo-next)
+              ("M-g T" . hl-todo-previous)
+              ("M-s t" . hl-todo-occur)))
+
+;; The same comments for the whole repository, in a section of
+;; `magit-status' (found with ripgrep, or git grep without it).
+(use-package magit-todos
+  :after magit
+  :config (magit-todos-mode))
+
 ;;;;; Current modifications
 
 (use-package diff-hl
@@ -237,9 +253,33 @@
 ;;;; Markdown
 ;; Needs `pandoc'
 
+;; GitHub Flavored Markdown (`gfm-mode', a variant of `markdown-mode') for
+;; every file: task lists, tables and fenced code blocks are highlighted as
+;; GitHub shows them, and the `markdown-mode' hooks (obsidian) still run.
 (use-package markdown-mode
-  :mode ("\\.markdown\\'" "\\.md\\'")
+  :mode (("\\.markdown\\'" . gfm-mode)
+         ("\\.md\\'" . gfm-mode))
   :custom (markdown-command "pandoc"))
+
+;; A table of contents of the headings: `C-c C-x t' inserts it at point, or
+;; updates it; saving the file updates a table already there.
+(use-package markdown-toc
+  :defer t
+  :init
+  (defun my/markdown-toc-refresh ()
+    "Update the table of contents, if the buffer has one."
+    (when (save-excursion
+            (goto-char (point-min))
+            (search-forward "<!-- markdown-toc start" nil t))
+      (require 'markdown-toc)
+      (markdown-toc-refresh-toc)))
+  (defun my/markdown-toc-refresh-on-save ()
+    "Update the table of contents, if the buffer has one, when saving."
+    (add-hook 'before-save-hook #'my/markdown-toc-refresh nil t))
+  (add-hook 'markdown-mode-hook #'my/markdown-toc-refresh-on-save)
+  (with-eval-after-load 'markdown-mode
+    (keymap-set markdown-mode-map "C-c C-x t"
+                #'markdown-toc-generate-or-refresh-toc)))
 
 ;;;; Typst
 ;; Needs `typst' to compile. The tree-sitter grammar is built on first use

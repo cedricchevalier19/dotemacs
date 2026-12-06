@@ -54,7 +54,6 @@ From https://github.com/jwiegley/dot-emacs/blob/master/init.org:
 
 - https://github.com/sshaw/copy-as-format
 - ediff and ediff-keep
-- magit-todos
 - org-ql
 - https://github.com/nobiot/org-remark
 - https://orgmode.org/worg/org-contrib/gsoc2012/student-projects/org-sync/tutorial/index.html
