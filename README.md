@@ -37,6 +37,9 @@ which-key, which newer versions have built in.
   builds LLVM and Rust from source, so the first install takes hours.
   `spack-emacs-env/check-linux.sh` checks in a container (Docker or Podman)
   that it concretizes on Linux, which cannot be checked from macOS.
+- `ci/check.el`: loaded after `init.el` in batch mode, checks that the main
+  modes are on and the main packages load. The "Emacs versions" GitHub
+  workflow runs it, with the offline bundle, on Emacs 29.4 and 30.2.
 - `offline/`: packs the configuration with its packages and fonts into one
   archive for a computer without internet access (see `offline/README.md`).
 

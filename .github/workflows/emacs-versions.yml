@@ -1,0 +1,56 @@
+name: Emacs versions
+
+# Start the configuration on the older Emacs versions it supports (the
+# "Simple" workflow uses the Emacs of Alpine Linux), then install an offline
+# bundle packed there.
+on:
+  push:
+    branches:
+      - master
+  pull_request:
+    branches:
+      - master
+  workflow_dispatch:
+
+jobs:
+  startup:
+    strategy:
+      fail-fast: false
+      matrix:
+        emacs: ["29.4", "30.2"]
+    name: startup (Emacs ${{ matrix.emacs }})
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: purcell/setup-emacs@master
+        with:
+          version: ${{ matrix.emacs }}
+
+      # The first start installs the packages; problems there (a failed
+      # install, Org compiled against the built-in one...) show up as
+      # warnings, not as a failed exit status.
+      - name: First start
+        run: |
+          emacs --batch --init-directory "$PWD" \
+                -l "$PWD/early-init.el" -l "$PWD/init.el" 2>&1 | tee first.log
+
+      - name: Second start and checks
+        run: |
+          emacs --batch --init-directory "$PWD" \
+                -l "$PWD/early-init.el" -l "$PWD/init.el" \
+                -l "$PWD/ci/check.el" 2>&1 | tee second.log
+
+      - name: Look for errors in the logs
+        run: |
+          if grep -nE '^(Error|Debugger entered)|Failed to install|Org version mismatch' first.log second.log; then
+            exit 1
+          fi
+
+      - name: Offline bundle
+        run: |
+          git config --global --add safe.directory "$PWD"
+          offline/pack.sh -o "$RUNNER_TEMP/bundle.tar.gz" --no-fonts
+          mkdir -p "$RUNNER_TEMP/offline" "$RUNNER_TEMP/offline-home"
+          tar -xzf "$RUNNER_TEMP/bundle.tar.gz" -C "$RUNNER_TEMP/offline"
+          HOME="$RUNNER_TEMP/offline-home" "$RUNNER_TEMP/offline/dotemacs/offline/install.sh"
