@@ -36,18 +36,14 @@
   (add-to-list 'package-archives '("melpa" . "https://melpa.org/packages/")))
 (package-initialize)
 
-;; Emacs 29 and 30 ship Org 9.6 and 9.7, older than packages here need
-;; (orgit requires 9.8). Install the current Org first, before anything
-;; loads the built-in one: otherwise the new Org is compiled against the
-;; old and warns of a version mismatch at every start. Compat goes first:
-;; the new Org loads Emacs 30's built-in one, which then fails to reload
-;; when Compat 31 (needed by magit and others) is installed.
-(unless (package-installed-p 'org '(9 8))
+;; Emacs 29 ships Org 9.6, older than the packages here need. Install the
+;; current Org first, before anything loads the built-in one: otherwise the
+;; new Org is compiled against the old and warns of a version mismatch at
+;; every start.
+(unless (package-installed-p 'org '(9 7))
   (unless package-archive-contents
     (package-refresh-contents))
-  (dolist (name '(compat org))
-    (let ((desc (cadr (assq name package-archive-contents))))
-      (when desc (package-install desc)))))
+  (package-install (cadr (assq 'org package-archive-contents))))
 
 (unless (package-installed-p 'use-package)
   (package-refresh-contents)
@@ -66,12 +62,6 @@
   "Directory holding the org files.")
 (defconst org-inbox-file (expand-file-name "Inbox.org" org-directory)
   "New stuff collected in this file.")
-(defconst org-icalendar-file (expand-file-name "calendar.org" org-directory)
-  "Synchronize with office calendar.")
-(defconst org-people-file (expand-file-name "people.org" org-directory)
-  "Org-contacts for colleagues.")
-(defconst org-friends-file (expand-file-name "friends.org" org-directory)
-  "Org-contacts for friends.")
 (defconst org-bibfile (expand-file-name "zotero.bib" org-directory)
   "Main bibfile.")
 
@@ -547,11 +537,7 @@
     ;; The menus are autoloaded: bind them as soon as each mode's map exists.
     (with-eval-after-load 'dired
       (keymap-set dired-mode-map "C-o" #'casual-dired-tmenu)
-      (keymap-set dired-mode-map "s" #'casual-dired-sort-by-tmenu))
-    (with-eval-after-load 'org-agenda
-      (keymap-set org-agenda-mode-map "C-o" #'casual-agenda-tmenu))))
-(with-eval-after-load 'org-agenda
-  (keymap-set org-agenda-mode-map "M-J" #'org-agenda-clock-goto))
+      (keymap-set dired-mode-map "s" #'casual-dired-sort-by-tmenu))))
 
 ;;;; Multiple-cursors
 ;; "C-c m" is taken by `consult-mode-command', which silently overrode the
@@ -613,7 +599,6 @@
   (dashboard-set-heading-icons t)
   (dashboard-set-file-icons t)
   (dashboard-items '((recents . 5)
-                     (agenda  . 5)
                      (custom)))
   :config
   ;; A centered date and clock, refreshed every 20 seconds while visible.

@@ -13,8 +13,6 @@
 
 ;; Defined in init.el (Customization), before this file is loaded.
 (defvar org-inbox-file)
-(defvar org-people-file)
-(defvar org-friends-file)
 (defvar org-bibfile)
 (defvar my/plantuml-jar)
 
@@ -45,8 +43,7 @@
       :empty-lines 1)))
 
   :bind
-  (("C-c a" . org-agenda)
-   ("C-c c" . org-capture)
+  (("C-c c" . org-capture)
    ("C-c b" . org-switchb)
    ("C-c i" . (lambda () "Open inbox capture window"
                 (interactive)
@@ -99,96 +96,9 @@
                              (?B . "#ff5900")
                              (?C . "#ff9200")
                              (?D . "#747474"))
-        org-global-properties (quote (("EFFORT_ALL" . "0:15 0:30 0:45 1:00 2:00 3:00 4:00 5:00 6:00 0:00")
-                                      ("STYLE_ALL" . "habit")))
+        org-global-properties (quote (("EFFORT_ALL" . "0:15 0:30 0:45 1:00 2:00 3:00 4:00 5:00 6:00 0:00")))
         org-blank-before-new-entry '((heading . t)
                                      (plain-list-item . nil))))
-
-;;;;; Org-agenda
-
-(use-package org-super-agenda
-  :after org
-  :custom
-  (org-agenda-include-diary t)
-  (org-agenda-custom-commands
-   '(("z" "Zall"
-      ((agenda "" ((org-agenda-span 'day)
-                   (org-super-agenda-groups
-                    '((:name "Today"
-                             :time-grid t
-                             :date today
-                             :todo "TODAY"
-                             :scheduled today
-                             :order 1)))))
-       (alltodo "" ((org-agenda-overriding-header "")
-                    (org-super-agenda-groups
-                     '((:name "Next to do"
-                              :todo "NEXT"
-                              :order 1)
-                       (:name "Important"
-                              :tag "Important"
-                              :priority "A"
-                              :order 6)
-                       (:name "Due Today"
-                              :deadline today
-                              :order 2)
-                       (:name "Due Soon"
-                              :deadline future
-                              :order 8)
-                       (:name "Overdue"
-                              :deadline past
-                              :order 7)
-                       (:name "Projects"
-                              :tag "Project"
-                              :order 14)
-                       (:name "Waiting"
-                              :todo "WAITING"
-                              :order 20)))))))
-     ("g" "Grouped by project"
-      ((agenda "" ((org-agenda-span 'week)
-		   (org-super-agenda-groups
-		    '((:auto-group t)))))))
-     ("b" "Best"
-      ((agenda "" ((org-agenda-span 'week)
-		   (org-super-agenda-groups
-		    '((:log t)  ; Automatically named "Log"
-		      (:name "Schedule"
-			     :time-grid t)
-		      (:name "Today"
-			     :scheduled today)
-		      (:habit t)
-		      (:name "Due today"
-			     :deadline today)
-		      (:name "Overdue"
-			     :deadline past)
-		      (:name "Due soon"
-			     :deadline future)
-		      (:name "Unimportant"
-			     :todo ("SOMEDAY" "MAYBE" "CHECK" "TO-READ" "TO-WATCH")
-			     :order 100)
-		      (:name "Waiting..."
-			     :todo "WAITING"
-			     :order 98)
-		      (:name "Scheduled earlier"
-			     :scheduled past)))))))))
-  :config
-  ;; Only existing files: a missing one makes org prompt "[R]emove from list
-  ;; or [A]bort?", which blocks startup when the dashboard builds its agenda.
-  (setq org-agenda-files
-        (seq-filter #'file-exists-p
-                    (list org-directory)))
-  (setq org-agenda-skip-unavailable-files t)
-  (org-super-agenda-mode))
-
-;;;;; Contacts
-;; https://www.reddit.com/r/emacs/comments/8toivy/tip_how_to_manage_your_contacts_with_orgcontacts/
-
-(use-package org-contacts
-  :after org
-  :config
-  (dolist (file (list org-friends-file org-people-file))
-    (when (file-exists-p file)
-      (add-to-list 'org-contacts-files file))))
 
 ;;;;; Calendar and holidays
 (use-package calendar
@@ -342,30 +252,12 @@
   (setq org-latex-logfiles-extensions
         '("acn" "ind" "ilg" "ist" "glo" "tex" "synctex.gz")))
 
-;;;;; org links
-
-;; Store org-links from `magit':
-;;   M-x org-link-store   # From a magit buffer
-;;   M-x org-insert-link  # In the org file
-
-;; This package is quite slow to load, force defer.
-(use-package orgit
-  :after org magit
-  :defer t)
-
 ;;;;; Org-modern
 (use-package org-modern
   :hook (org-mode . org-modern-mode)
   :config
   (when (find-font (font-spec :family "JuliaMono"))
     (set-face-attribute 'org-modern-symbol nil :family "JuliaMono")))
-
-;;;;; Org-sidebar
-;; For a nice org-mode outline.
-
-(use-package org-sidebar
-  :after org
-  :defer t)
 
 ;;;;; Org-plugins
 ;; Useful for `org-collector'
@@ -469,6 +361,29 @@
   :after citar embark
   :no-require
   :config (citar-embark-mode))
+
+;; Citations in Typst files: C-c n c inserts @key, and the bibliography
+;; comes from the document's #bibliography(...).
+(use-package citar-typst
+  :after citar
+  :config
+  (citar-typst-mode)
+  ;; citar-typst (20260301) mixes up two functions: its citation-at-point
+  ;; returns (KEY . BOUNDS), which citar expects from key-at-point, and its
+  ;; key-at-point returns a bare key. Citar actions on the citation under
+  ;; the cursor (citar-dwim, Embark) failed in Typst files.
+  (defun my/citar-typst-citation-at-point ()
+    "Return the Typst citation at point as (KEYS . BOUNDS), as citar expects."
+    (when-let* ((found (citar-typst-citation-at-point)))
+      (cons (list (car found)) (cdr found))))
+  (let ((fns (alist-get '(typst-ts-mode) citar-major-mode-functions
+                        nil nil #'equal)))
+    ;; Entries in front take precedence; the package's list stays untouched.
+    (setf (alist-get '(typst-ts-mode) citar-major-mode-functions
+                     nil nil #'equal)
+          (append '((key-at-point . citar-typst-citation-at-point)
+                    (citation-at-point . my/citar-typst-citation-at-point))
+                  fns))))
 
 ;;;; Org-rich-yank
 ;; copy and paste with style

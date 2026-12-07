@@ -3,9 +3,8 @@
 Configuration for Emacs 31, built with `package.el` and `use-package`. It
 also runs on Emacs 29 and 30, which miss a few newer features: minor-mode
 names are not collapsed in the mode line, and Emacs 29 has no `casual` menus
-(they need 30). On Emacs 29 and 30 the first start installs a newer Org
-(orgit needs 9.8), and on Emacs 29 also eglot and which-key, which newer
-versions have built in.
+(they need 30). On Emacs 29 the first start installs a newer Org, eglot and
+which-key, which newer versions have built in.
 
 ## Layout
 
@@ -14,8 +13,8 @@ versions have built in.
 - `init.el`: the configuration, except Org. Sections are outline headings
   (`;;;`, `;;;;`, ...): turn on `outline-minor-mode` to fold them, and use
   `consult-outline` or `consult-imenu` to jump between them.
-- `lisp/init-org.el`: the Org configuration (agenda, capture, contacts,
-  calendar, babel, LaTeX export...), loaded by `init.el` where its Org
+- `lisp/init-org.el`: the Org configuration (capture, calendar,
+  babel, LaTeX export...), loaded by `init.el` where its Org
   section was. The org file paths stay at the top of `init.el`.
 - `local/`: machine-specific files that are not in git: `custom.el` (written
   by Customize) and an optional `email.el`.
@@ -62,7 +61,6 @@ From https://github.com/jwiegley/dot-emacs/blob/master/init.org:
 
 - https://github.com/sshaw/copy-as-format
 - ediff and ediff-keep
-- org-ql
 - https://github.com/nobiot/org-remark
 - https://orgmode.org/worg/org-contrib/gsoc2012/student-projects/org-sync/tutorial/index.html
 - https://github.com/nobiot/org-transclusion
