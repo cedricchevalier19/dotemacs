@@ -32,7 +32,7 @@
     (setq package-archives `(("offline" . ,my/offline-archive))
           ;; The bundle carries no signatures.
           package-check-signature nil)
-  (add-to-list 'package-archives '("gnu"   . "https://elpa.gnu.org/packages/"))
+  ;; GNU and NonGNU ELPA are there by default.
   (add-to-list 'package-archives '("melpa" . "https://melpa.org/packages/")))
 (package-initialize)
 
@@ -45,15 +45,12 @@
     (package-refresh-contents))
   (package-install (cadr (assq 'org package-archive-contents))))
 
-(unless (package-installed-p 'use-package)
-  (package-refresh-contents)
-  (package-install 'use-package))
+;; use-package and bind-key are built in (Emacs 29 and later), and
+;; use-package loads bind-key for `:bind'.
 (eval-and-compile
   (require 'use-package)
   (setq use-package-always-ensure t
         use-package-expand-minimally t))
-
-(use-package bind-key)
 
 ;;;; Customization
 
