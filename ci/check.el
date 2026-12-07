@@ -24,7 +24,7 @@
   (unless (and (boundp mode) (symbol-value mode))
     (push (format "%s is off" mode) check-failures)))
 
-(dolist (feature '(org org-agenda magit magit-todos eglot consult embark
+(dolist (feature '(org magit magit-todos eglot consult embark
                    markdown-mode avy wgrep citar-typst))
   (condition-case err
       (require feature)

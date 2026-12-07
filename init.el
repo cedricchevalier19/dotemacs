@@ -539,11 +539,7 @@
     ;; The menus are autoloaded: bind them as soon as each mode's map exists.
     (with-eval-after-load 'dired
       (keymap-set dired-mode-map "C-o" #'casual-dired-tmenu)
-      (keymap-set dired-mode-map "s" #'casual-dired-sort-by-tmenu))
-    (with-eval-after-load 'org-agenda
-      (keymap-set org-agenda-mode-map "C-o" #'casual-agenda-tmenu))))
-(with-eval-after-load 'org-agenda
-  (keymap-set org-agenda-mode-map "M-J" #'org-agenda-clock-goto))
+      (keymap-set dired-mode-map "s" #'casual-dired-sort-by-tmenu))))
 
 ;;;; Multiple-cursors
 ;; "C-c m" is taken by `consult-mode-command', which silently overrode the
@@ -605,7 +601,6 @@
   (dashboard-set-heading-icons t)
   (dashboard-set-file-icons t)
   (dashboard-items '((recents . 5)
-                     (agenda  . 5)
                      (custom)))
   :config
   ;; A centered date and clock, refreshed every 20 seconds while visible.

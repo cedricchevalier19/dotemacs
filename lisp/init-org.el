@@ -43,8 +43,7 @@
       :empty-lines 1)))
 
   :bind
-  (("C-c a" . org-agenda)
-   ("C-c c" . org-capture)
+  (("C-c c" . org-capture)
    ("C-c b" . org-switchb)
    ("C-c i" . (lambda () "Open inbox capture window"
                 (interactive)
@@ -101,82 +100,6 @@
                                       ("STYLE_ALL" . "habit")))
         org-blank-before-new-entry '((heading . t)
                                      (plain-list-item . nil))))
-
-;;;;; Org-agenda
-
-(use-package org-super-agenda
-  :after org
-  :custom
-  (org-agenda-include-diary t)
-  (org-agenda-custom-commands
-   '(("z" "Zall"
-      ((agenda "" ((org-agenda-span 'day)
-                   (org-super-agenda-groups
-                    '((:name "Today"
-                             :time-grid t
-                             :date today
-                             :todo "TODAY"
-                             :scheduled today
-                             :order 1)))))
-       (alltodo "" ((org-agenda-overriding-header "")
-                    (org-super-agenda-groups
-                     '((:name "Next to do"
-                              :todo "NEXT"
-                              :order 1)
-                       (:name "Important"
-                              :tag "Important"
-                              :priority "A"
-                              :order 6)
-                       (:name "Due Today"
-                              :deadline today
-                              :order 2)
-                       (:name "Due Soon"
-                              :deadline future
-                              :order 8)
-                       (:name "Overdue"
-                              :deadline past
-                              :order 7)
-                       (:name "Projects"
-                              :tag "Project"
-                              :order 14)
-                       (:name "Waiting"
-                              :todo "WAITING"
-                              :order 20)))))))
-     ("g" "Grouped by project"
-      ((agenda "" ((org-agenda-span 'week)
-		   (org-super-agenda-groups
-		    '((:auto-group t)))))))
-     ("b" "Best"
-      ((agenda "" ((org-agenda-span 'week)
-		   (org-super-agenda-groups
-		    '((:log t)  ; Automatically named "Log"
-		      (:name "Schedule"
-			     :time-grid t)
-		      (:name "Today"
-			     :scheduled today)
-		      (:habit t)
-		      (:name "Due today"
-			     :deadline today)
-		      (:name "Overdue"
-			     :deadline past)
-		      (:name "Due soon"
-			     :deadline future)
-		      (:name "Unimportant"
-			     :todo ("SOMEDAY" "MAYBE" "CHECK" "TO-READ" "TO-WATCH")
-			     :order 100)
-		      (:name "Waiting..."
-			     :todo "WAITING"
-			     :order 98)
-		      (:name "Scheduled earlier"
-			     :scheduled past)))))))))
-  :config
-  ;; Only existing files: a missing one makes org prompt "[R]emove from list
-  ;; or [A]bort?", which blocks startup when the dashboard builds its agenda.
-  (setq org-agenda-files
-        (seq-filter #'file-exists-p
-                    (list org-directory)))
-  (setq org-agenda-skip-unavailable-files t)
-  (org-super-agenda-mode))
 
 ;;;;; Calendar and holidays
 (use-package calendar

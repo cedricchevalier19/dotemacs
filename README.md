@@ -13,8 +13,8 @@ which-key, which newer versions have built in.
 - `init.el`: the configuration, except Org. Sections are outline headings
   (`;;;`, `;;;;`, ...): turn on `outline-minor-mode` to fold them, and use
   `consult-outline` or `consult-imenu` to jump between them.
-- `lisp/init-org.el`: the Org configuration (agenda, capture,
-  calendar, babel, LaTeX export...), loaded by `init.el` where its Org
+- `lisp/init-org.el`: the Org configuration (capture, calendar,
+  babel, LaTeX export...), loaded by `init.el` where its Org
   section was. The org file paths stay at the top of `init.el`.
 - `local/`: machine-specific files that are not in git: `custom.el` (written
   by Customize) and an optional `email.el`.
