@@ -62,8 +62,6 @@
   "Directory holding the org files.")
 (defconst org-inbox-file (expand-file-name "Inbox.org" org-directory)
   "New stuff collected in this file.")
-(defconst org-icalendar-file (expand-file-name "calendar.org" org-directory)
-  "Synchronize with office calendar.")
 (defconst org-bibfile (expand-file-name "zotero.bib" org-directory)
   "Main bibfile.")
 
