@@ -39,11 +39,15 @@
 ;; Emacs 29 and 30 ship Org 9.6 and 9.7, older than packages here need
 ;; (orgit requires 9.8). Install the current Org first, before anything
 ;; loads the built-in one: otherwise the new Org is compiled against the
-;; old and warns of a version mismatch at every start.
+;; old and warns of a version mismatch at every start. Compat goes first:
+;; the new Org loads Emacs 30's built-in one, which then fails to reload
+;; when Compat 31 (needed by magit and others) is installed.
 (unless (package-installed-p 'org '(9 8))
   (unless package-archive-contents
     (package-refresh-contents))
-  (package-install (cadr (assq 'org package-archive-contents))))
+  (dolist (name '(compat org))
+    (let ((desc (cadr (assq name package-archive-contents))))
+      (when desc (package-install desc)))))
 
 (unless (package-installed-p 'use-package)
   (package-refresh-contents)
