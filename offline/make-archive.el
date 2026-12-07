@@ -64,6 +64,43 @@ Return its archive-contents entry."
                        'tar
                        (package-desc-extras desc)))))
 
+;; Emacs 29 needs some packages that newer versions have built in, so the
+;; packing computer never installed them: they are downloaded instead.
+(defconst make-archive-emacs29-packages
+  '(which-key editorconfig peg
+    ;; Newer than Emacs 29's built-in versions (Org also newer than
+    ;; Emacs 30's); eglot brings eldoc, flymake, jsonrpc, xref and refactor.
+    org eglot)
+  "Packages Emacs 29 installs that are built into Emacs 30 and later.
+Their dependencies that are not installed here are downloaded too.")
+
+(defun make-archive--emacs29-closure ()
+  "Return `make-archive-emacs29-packages' and their dependencies.
+Packages installed here are left out: they are packed already."
+  (let ((todo make-archive-emacs29-packages) (seen nil))
+    (while todo
+      (let ((name (pop todo)))
+        (unless (or (eq name 'emacs) (memq name seen) (assq name package-alist))
+          (push name seen)
+          (let ((desc (cadr (assq name package-archive-contents))))
+            (dolist (req (and desc (package-desc-reqs desc)))
+              (push (car req) todo))))))
+    (nreverse seen)))
+
+(defun make-archive--download (name)
+  "Download package NAME from the archives into the output directory.
+Return its archive-contents entry."
+  (let* ((desc (or (cadr (assq name package-archive-contents))
+                   (error "Package %s is in no archive" name)))
+         (file (concat (package-desc-full-name desc) (package-desc-suffix desc))))
+    (url-copy-file (concat (package-archive-base desc) file)
+                   (expand-file-name file make-archive-out) t)
+    (cons name (vector (package-desc-version desc)
+                       (package-desc-reqs desc)
+                       (package-desc-summary desc)
+                       (package-desc-kind desc)
+                       (package-desc-extras desc)))))
+
 (let ((staging (make-temp-file "make-archive" t))
       (entries nil))
   (make-directory make-archive-out t)
@@ -72,6 +109,21 @@ Return its archive-contents entry."
         ;; The first description is the version in use.
         (push (make-archive--package (cadr pkg) staging) entries))
     (delete-directory staging t))
+  ;; The same archives as init.el.
+  (setq package-archives '(("gnu" . "https://elpa.gnu.org/packages/")
+                           ("nongnu" . "https://elpa.nongnu.org/nongnu/")
+                           ("melpa" . "https://melpa.org/packages/")))
+  (message "Downloading the packages Emacs 29 and 30 need...")
+  (condition-case err
+      (let ((extra nil))
+        (package-refresh-contents)
+        (dolist (name (make-archive--emacs29-closure))
+          (push (make-archive--download name) extra))
+        (message "Downloaded %d packages for Emacs 29 and 30" (length extra))
+        (setq entries (nconc extra entries)))
+    (error
+     (message "Cannot download them (%s): the bundle needs Emacs 31"
+              (error-message-string err))))
   (with-temp-file (expand-file-name "archive-contents" make-archive-out)
     (let ((print-length nil) (print-level nil))
       (prin1 (cons 1 (sort entries (lambda (a b) (string< (car a) (car b)))))

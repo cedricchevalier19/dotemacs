@@ -36,6 +36,19 @@
   (add-to-list 'package-archives '("melpa" . "https://melpa.org/packages/")))
 (package-initialize)
 
+;; Emacs 29 and 30 ship Org 9.6 and 9.7, older than packages here need
+;; (orgit requires 9.8). Install the current Org first, before anything
+;; loads the built-in one: otherwise the new Org is compiled against the
+;; old and warns of a version mismatch at every start. Compat goes first:
+;; the new Org loads Emacs 30's built-in one, which then fails to reload
+;; when Compat 31 (needed by magit and others) is installed.
+(unless (package-installed-p 'org '(9 8))
+  (unless package-archive-contents
+    (package-refresh-contents))
+  (dolist (name '(compat org))
+    (let ((desc (cadr (assq name package-archive-contents))))
+      (when desc (package-install desc)))))
+
 (unless (package-installed-p 'use-package)
   (package-refresh-contents)
   (package-install 'use-package))
@@ -516,8 +529,9 @@
   (setq olivetti-recall-visual-line-mode-entry-state t))
 
 ;;;; Which-key
+;; Built in since Emacs 30, where it is not downloaded; Emacs 29 installs it
+;; from GNU ELPA.
 (use-package which-key
-  :ensure nil ; built in since Emacs 30
   :hook (after-init . which-key-mode))
 
 ;;;; Regular expressions
@@ -525,16 +539,19 @@
   :commands vr/replace)
 
 ;;;; Casual
-(use-package casual
-  :defer t
-  :init
-  ;; The menus are autoloaded: bind them as soon as each mode's map exists.
-  (with-eval-after-load 'dired
-    (keymap-set dired-mode-map "C-o" #'casual-dired-tmenu)
-    (keymap-set dired-mode-map "s" #'casual-dired-sort-by-tmenu))
-  (with-eval-after-load 'org-agenda
-    (keymap-set org-agenda-mode-map "C-o" #'casual-agenda-tmenu)
-    (keymap-set org-agenda-mode-map "M-J" #'org-agenda-clock-goto)))
+;; Needs Emacs 30 or later (`:if' would not stop use-package installing it).
+(when (>= emacs-major-version 30)
+  (use-package casual
+    :defer t
+    :init
+    ;; The menus are autoloaded: bind them as soon as each mode's map exists.
+    (with-eval-after-load 'dired
+      (keymap-set dired-mode-map "C-o" #'casual-dired-tmenu)
+      (keymap-set dired-mode-map "s" #'casual-dired-sort-by-tmenu))
+    (with-eval-after-load 'org-agenda
+      (keymap-set org-agenda-mode-map "C-o" #'casual-agenda-tmenu))))
+(with-eval-after-load 'org-agenda
+  (keymap-set org-agenda-mode-map "M-J" #'org-agenda-clock-goto))
 
 ;;;; Multiple-cursors
 ;; "C-c m" is taken by `consult-mode-command', which silently overrode the
@@ -967,7 +984,9 @@
   :config
   ;; elisp-flymake-byte-compile only runs in trusted files (Emacs 30+):
   ;; trust this configuration directory.
-  (add-to-list 'trusted-content (abbreviate-file-name user-emacs-directory))
+  ;; Emacs 29 has no `trusted-content' and checks every file.
+  (when (boundp 'trusted-content)
+    (add-to-list 'trusted-content (abbreviate-file-name user-emacs-directory)))
   ;; Let the byte-compile check find installed packages (it runs in a
   ;; separate Emacs that only sees the file's own directory by default).
   (setq elisp-flymake-byte-compile-load-path (cons "./" load-path)))

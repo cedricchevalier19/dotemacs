@@ -1,0 +1,72 @@
+name: Emacs versions
+
+# Start the configuration on each Emacs version it supports, then install an
+# offline bundle packed there.
+on:
+  push:
+    branches:
+      - master
+  pull_request:
+    branches:
+      - master
+  workflow_dispatch:
+
+# With an explicit `bash`, steps run with `-o pipefail`: `emacs ... | tee`
+# then fails when Emacs does.
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  startup:
+    strategy:
+      fail-fast: false
+      matrix:
+        emacs: ["29.4", "30.2", "31.1"]
+    name: startup (Emacs ${{ matrix.emacs }})
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: purcell/setup-emacs@master
+        with:
+          version: ${{ matrix.emacs }}
+
+      # The first start installs the packages; problems there (a failed
+      # install, Org compiled against the built-in one...) show up as
+      # warnings, not as a failed exit status.
+      - name: First start
+        run: |
+          emacs --batch --init-directory "$PWD" \
+                -l "$PWD/early-init.el" -l "$PWD/init.el" 2>&1 | tee first.log
+
+      - name: Second start and checks
+        run: |
+          emacs --batch --init-directory "$PWD" \
+                -l "$PWD/early-init.el" -l "$PWD/init.el" \
+                -l "$PWD/ci/check.el" 2>&1 | tee second.log
+
+      - name: Look for errors in the logs
+        run: |
+          if grep -nE '^(Error|Debugger entered)|Failed to install|Org version mismatch' first.log second.log; then
+            exit 1
+          fi
+
+      - name: Offline bundle
+        run: |
+          git config --global --add safe.directory "$PWD"
+          offline/pack.sh -o "$RUNNER_TEMP/bundle.tar.gz" --no-fonts
+          mkdir -p "$RUNNER_TEMP/offline" "$RUNNER_TEMP/offline-home"
+          tar -xzf "$RUNNER_TEMP/bundle.tar.gz" -C "$RUNNER_TEMP/offline"
+          HOME="$RUNNER_TEMP/offline-home" "$RUNNER_TEMP/offline/dotemacs/offline/install.sh"
+
+  # Master's branch protection requires a check named "test" (the job of the
+  # old "Simple" workflow): it passes only when every Emacs version passed.
+  # `always()`, because a skipped required check would count as passed.
+  test:
+    needs: startup
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: All Emacs versions passed
+        run: test "${{ needs.startup.result }}" = success

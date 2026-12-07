@@ -35,7 +35,7 @@ spack:
     - py-ruff
     - ripgrep
     - plantuml
-  # Emacs itself.  30.2 is Spack's newest (init.el needs 30 or later).
+  # Emacs itself.  30.2 is Spack's newest (init.el needs 29 or later).
   # tree-sitter for the *-ts-mode modes, sqlite for the built-in sqlite
   # support.  On macOS: the Cocoa GUI, installed as <prefix>/Applications/
   # Emacs.app; native compilation is off because it would need a GCC built

@@ -49,8 +49,13 @@ the online archives.
 
 ## Requirements and limits
 
-- Emacs 30 or later on the offline computer. The packages are those packed:
-  a much older or newer Emacs may need versions the bundle does not have.
+- Emacs 29 or later on the offline computer. Emacs 29 needs packages that
+  newer versions have built in (which-key, editorconfig, a newer Org and
+  eglot...): `pack.sh` downloads them into the bundle, so pack with internet
+  access. Emacs 30 needs the newer Org too. If it cannot reach the
+  archives, the bundle needs Emacs 31, and `install.sh` says so on older
+  versions. A much newer Emacs may need
+  versions the bundle does not have.
 - Spell checking (jinx) compiles a module on first start, which needs a C
   compiler and enchant. Without them it stays off.
 - External programs are not included: ruff, pandoc, LaTeX. Install them

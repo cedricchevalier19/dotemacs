@@ -1,6 +1,11 @@
 # My Emacs configuration
 
-Configuration for Emacs 31, built with `package.el` and `use-package`.
+Configuration for Emacs 31, built with `package.el` and `use-package`. It
+also runs on Emacs 29 and 30, which miss a few newer features: minor-mode
+names are not collapsed in the mode line, and Emacs 29 has no `casual` menus
+(they need 30). On Emacs 29 and 30 the first start installs a newer Org
+(orgit needs 9.8), and on Emacs 29 also eglot and which-key, which newer
+versions have built in.
 
 ## Layout
 
@@ -33,6 +38,9 @@ Configuration for Emacs 31, built with `package.el` and `use-package`.
   builds LLVM and Rust from source, so the first install takes hours.
   `spack-emacs-env/check-linux.sh` checks in a container (Docker or Podman)
   that it concretizes on Linux, which cannot be checked from macOS.
+- `ci/check.el`: loaded after `init.el` in batch mode, checks that the main
+  modes are on and the main packages load. The "Emacs versions" GitHub
+  workflow runs it, with the offline bundle, on Emacs 29.4, 30.2 and 31.1.
 - `offline/`: packs the configuration with its packages and fonts into one
   archive for a computer without internet access (see `offline/README.md`).
 
