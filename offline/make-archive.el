@@ -68,8 +68,8 @@ Return its archive-contents entry."
 ;; packing computer never installed them: they are downloaded instead.
 (defconst make-archive-emacs29-packages
   '(which-key editorconfig peg
-    ;; Newer than Emacs 29's built-in versions; eglot brings eldoc,
-    ;; flymake, jsonrpc, xref and refactor.
+    ;; Newer than Emacs 29's built-in versions (Org also newer than
+    ;; Emacs 30's); eglot brings eldoc, flymake, jsonrpc, xref and refactor.
     org eglot)
   "Packages Emacs 29 installs that are built into Emacs 30 and later.
 Their dependencies that are not installed here are downloaded too.")
@@ -113,16 +113,16 @@ Return its archive-contents entry."
   (setq package-archives '(("gnu" . "https://elpa.gnu.org/packages/")
                            ("nongnu" . "https://elpa.nongnu.org/nongnu/")
                            ("melpa" . "https://melpa.org/packages/")))
-  (message "Downloading the packages Emacs 29 needs...")
+  (message "Downloading the packages Emacs 29 and 30 need...")
   (condition-case err
       (let ((extra nil))
         (package-refresh-contents)
         (dolist (name (make-archive--emacs29-closure))
           (push (make-archive--download name) extra))
-        (message "Downloaded %d packages for Emacs 29" (length extra))
+        (message "Downloaded %d packages for Emacs 29 and 30" (length extra))
         (setq entries (nconc extra entries)))
     (error
-     (message "Cannot download them (%s): the bundle needs Emacs 30 or later"
+     (message "Cannot download them (%s): the bundle needs Emacs 31"
               (error-message-string err))))
   (with-temp-file (expand-file-name "archive-contents" make-archive-out)
     (let ((print-length nil) (print-level nil))

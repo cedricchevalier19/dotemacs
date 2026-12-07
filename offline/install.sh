@@ -39,6 +39,12 @@ if [ "$major" -lt 30 ] && ! grep -q '(which-key ' "$src/offline-packages/archive
     echo "This bundle lacks the packages Emacs 29 needs: use Emacs 30 or later, or pack it again with internet access." >&2
     exit 1
 fi
+# Emacs 30's Org is older than orgit needs; the bundle carries a newer one
+# when it was packed on Emacs 31 with internet access, or on Emacs 30.
+if [ "$major" -lt 31 ] && ! grep -q '(org ' "$src/offline-packages/archive-contents"; then
+    echo "This bundle has no Org package, which Emacs $major needs: use Emacs 31 or later, or pack it again with internet access." >&2
+    exit 1
+fi
 
 mkdir -p "$(dirname "$target")"
 target=$(cd "$(dirname "$target")" && pwd)/$(basename "$target")
