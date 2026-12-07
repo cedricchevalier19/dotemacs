@@ -36,9 +36,10 @@
 ;; Larger reads from subprocesses (LSP servers send big JSON payloads).
 (setq read-process-output-max (* 1024 1024))
 
-(menu-bar-mode -1)
-(tool-bar-mode -1)
-(scroll-bar-mode -1)
+;; An Emacs built without graphics has no tool bar or scroll bars.
+(dolist (mode '(menu-bar-mode tool-bar-mode scroll-bar-mode))
+  (when (fboundp mode)
+    (funcall mode -1)))
 
 ;; Do not resize the frame at this early stage.
 (setq frame-inhibit-implied-resize t)
