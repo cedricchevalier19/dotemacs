@@ -444,7 +444,24 @@
 ;; comes from the document's #bibliography(...).
 (use-package citar-typst
   :after citar
-  :config (citar-typst-mode))
+  :config
+  (citar-typst-mode)
+  ;; citar-typst (20260301) mixes up two functions: its citation-at-point
+  ;; returns (KEY . BOUNDS), which citar expects from key-at-point, and its
+  ;; key-at-point returns a bare key. Citar actions on the citation under
+  ;; the cursor (citar-dwim, Embark) failed in Typst files.
+  (defun my/citar-typst-citation-at-point ()
+    "Return the Typst citation at point as (KEYS . BOUNDS), as citar expects."
+    (when-let* ((found (citar-typst-citation-at-point)))
+      (cons (list (car found)) (cdr found))))
+  (let ((fns (alist-get '(typst-ts-mode) citar-major-mode-functions
+                        nil nil #'equal)))
+    ;; Entries in front take precedence; the package's list stays untouched.
+    (setf (alist-get '(typst-ts-mode) citar-major-mode-functions
+                     nil nil #'equal)
+          (append '((key-at-point . citar-typst-citation-at-point)
+                    (citation-at-point . my/citar-typst-citation-at-point))
+                  fns))))
 
 ;;;; Org-rich-yank
 ;; copy and paste with style
