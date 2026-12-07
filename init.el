@@ -179,7 +179,7 @@
 
 ;;;;; Edit
 (use-package cmake-mode
-  :mode ("CMakeLists\\.txt\\'" "\\.cmake\\'"))
+  :defer t)
 
 (use-package cmake-font-lock
   :hook (cmake-mode . cmake-font-lock-activate))
@@ -236,7 +236,7 @@
 
 ;;;; Yaml
 (use-package yaml-mode
-  :mode ("\\.ya?ml\\'" . yaml-mode))
+  :defer t)
 
 ;;;; Docker
 (use-package docker
@@ -427,7 +427,7 @@
 ;;;;; Fish support
 
 (use-package fish-mode
-  :mode ("\\.fish\\'"))
+  :defer t)
 
 ;;;; Rust
 ;; `rust-analyser' must be installed before (https://rust-analyzer.github.io/manual.html#installation)
@@ -468,7 +468,7 @@
 
 ;;;; Pantuml
 (use-package plantuml-mode
-  :mode ("\\.plantuml\\'")
+  :defer t
   :custom
   (plantuml-jar-path my/plantuml-jar)
   ;; Use the `plantuml' executable when installed (e.g. Homebrew), else the jar.
