@@ -342,17 +342,6 @@
   (setq org-latex-logfiles-extensions
         '("acn" "ind" "ilg" "ist" "glo" "tex" "synctex.gz")))
 
-;;;;; org links
-
-;; Store org-links from `magit':
-;;   M-x org-link-store   # From a magit buffer
-;;   M-x org-insert-link  # In the org file
-
-;; This package is quite slow to load, force defer.
-(use-package orgit
-  :after org magit
-  :defer t)
-
 ;;;;; Org-modern
 (use-package org-modern
   :hook (org-mode . org-modern-mode)
