@@ -96,8 +96,7 @@
                              (?B . "#ff5900")
                              (?C . "#ff9200")
                              (?D . "#747474"))
-        org-global-properties (quote (("EFFORT_ALL" . "0:15 0:30 0:45 1:00 2:00 3:00 4:00 5:00 6:00 0:00")
-                                      ("STYLE_ALL" . "habit")))
+        org-global-properties (quote (("EFFORT_ALL" . "0:15 0:30 0:45 1:00 2:00 3:00 4:00 5:00 6:00 0:00")))
         org-blank-before-new-entry '((heading . t)
                                      (plain-list-item . nil))))
 
