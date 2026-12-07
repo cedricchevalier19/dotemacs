@@ -39,7 +39,7 @@ which-key, which newer versions have built in.
   that it concretizes on Linux, which cannot be checked from macOS.
 - `ci/check.el`: loaded after `init.el` in batch mode, checks that the main
   modes are on and the main packages load. The "Emacs versions" GitHub
-  workflow runs it, with the offline bundle, on Emacs 29.4 and 30.2.
+  workflow runs it, with the offline bundle, on Emacs 29.4, 30.2 and 31.1.
 - `offline/`: packs the configuration with its packages and fonts into one
   archive for a computer without internet access (see `offline/README.md`).
 
