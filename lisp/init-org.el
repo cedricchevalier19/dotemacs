@@ -440,6 +440,12 @@
   :no-require
   :config (citar-embark-mode))
 
+;; Citations in Typst files: C-c n c inserts @key, and the bibliography
+;; comes from the document's #bibliography(...).
+(use-package citar-typst
+  :after citar
+  :config (citar-typst-mode))
+
 ;;;; Org-rich-yank
 ;; copy and paste with style
 (use-package org-rich-yank
