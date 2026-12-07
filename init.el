@@ -79,8 +79,6 @@
 ;;; Generic
 
 (use-package no-littering
-  :demand t
-  :commands (no-littering-expand-etc-file-name)
   :init
   (require 'recentf)
 
@@ -97,7 +95,6 @@
 ;; `load-prefer-newer' is set in early-init.el.
 ;;;; auto compile
 (use-package auto-compile
-  :demand t
   :init
   (auto-compile-on-load-mode))
 
@@ -185,7 +182,6 @@
   :mode ("CMakeLists\\.txt\\'" "\\.cmake\\'"))
 
 (use-package cmake-font-lock
-  :after (cmake-mode)
   :hook (cmake-mode . cmake-font-lock-activate))
 
 ;;;; Meson
@@ -382,7 +378,6 @@
     (obsidian-enable-minor-mode)))
 
 (use-package obsidian
-  :defer t
   :hook (markdown-mode . my/obsidian-maybe-enable)
   :bind (("C-c o j" . obsidian-jump)
          ("C-c o s" . obsidian-search)
@@ -516,7 +511,7 @@
 
 ;;;; Regular expressions
 (use-package visual-regexp-steroids
-  :commands vr/replace)
+  :defer t)
 
 ;;;; Casual
 ;; Needs Emacs 30 or later (`:if' would not stop use-package installing it).
@@ -580,7 +575,6 @@
       (setq nerd-icons-font-family family))))
 
 (use-package dashboard
-  :demand t
   :custom
   (dashboard-banner-logo-title "Welcome to Emacs")
   (dashboard-startup-banner 'logo)
@@ -745,8 +739,7 @@
          ("C-x C-j" . consult-dir-jump-file)))
 
 (use-package consult-eglot
-  :after eglot
-  :commands consult-eglot-symbols)
+  :defer t)
 
 ;;;;; Marginalia
 ;; https://github.com/minad/marginalia
@@ -934,7 +927,6 @@
 ;;;;; Core
 (use-package eglot
   :ensure nil
-  :defer t
   ;; Completion styles for eglot are set with orderless above.
   :hook ((c-mode c++-mode c-ts-mode c++-ts-mode) . eglot-ensure)
   :init

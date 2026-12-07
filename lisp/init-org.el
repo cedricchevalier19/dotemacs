@@ -266,7 +266,6 @@
 (use-package mermaid-mode
   :defer t)
 (use-package ob-mermaid
-  :after org
   :defer t
   :config
   (setq ob-mermaid-cli-path
