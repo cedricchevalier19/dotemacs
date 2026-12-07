@@ -64,10 +64,6 @@
   "New stuff collected in this file.")
 (defconst org-icalendar-file (expand-file-name "calendar.org" org-directory)
   "Synchronize with office calendar.")
-(defconst org-people-file (expand-file-name "people.org" org-directory)
-  "Org-contacts for colleagues.")
-(defconst org-friends-file (expand-file-name "friends.org" org-directory)
-  "Org-contacts for friends.")
 (defconst org-bibfile (expand-file-name "zotero.bib" org-directory)
   "Main bibfile.")
 

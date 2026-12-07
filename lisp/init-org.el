@@ -13,8 +13,6 @@
 
 ;; Defined in init.el (Customization), before this file is loaded.
 (defvar org-inbox-file)
-(defvar org-people-file)
-(defvar org-friends-file)
 (defvar org-bibfile)
 (defvar my/plantuml-jar)
 
@@ -180,16 +178,6 @@
   (setq org-agenda-skip-unavailable-files t)
   (org-super-agenda-mode))
 
-;;;;; Contacts
-;; https://www.reddit.com/r/emacs/comments/8toivy/tip_how_to_manage_your_contacts_with_orgcontacts/
-
-(use-package org-contacts
-  :after org
-  :config
-  (dolist (file (list org-friends-file org-people-file))
-    (when (file-exists-p file)
-      (add-to-list 'org-contacts-files file))))
-
 ;;;;; Calendar and holidays
 (use-package calendar
   :ensure nil
@@ -348,13 +336,6 @@
   :config
   (when (find-font (font-spec :family "JuliaMono"))
     (set-face-attribute 'org-modern-symbol nil :family "JuliaMono")))
-
-;;;;; Org-sidebar
-;; For a nice org-mode outline.
-
-(use-package org-sidebar
-  :after org
-  :defer t)
 
 ;;;;; Org-plugins
 ;; Useful for `org-collector'
