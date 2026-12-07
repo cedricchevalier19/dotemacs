@@ -18,8 +18,7 @@
 
 ;;;; Main config
 (use-package org
-  :mode (("\\.org\\'" . org-mode)
-         ("\\.org\\.draft\\'" . org-mode))
+  :mode ("\\.org\\.draft\\'" . org-mode)
 
   :config
   (require 'org-inlinetask)
@@ -34,7 +33,6 @@
   (org-hide-emphasis-markers t)
   (org-use-sub-superscripts '{})
   (org-use-speed-commands t)
-  (org-yank-folded-subtrees t)
   (org-yank-adjusted-subtrees t)
 
   (org-capture-templates
@@ -70,7 +68,6 @@
                                        ("TODO" ("WAITING") ("CANCELLED"))
                                        ("NEXT" ("WAITING") ("CANCELLED"))
                                        ("DONE" ("WAITING") ("CANCELLED")))
-        org-use-tag-inheritance t
         org-tag-alist '(("Research") ("Collab") ("Teaching") ("Codesign")
                         ("Kokkos") ("C++") ("Rust") ("Arcane")
                         ("docs") ("code") ("review")
@@ -107,7 +104,6 @@
   :custom
   (diary-file (expand-file-name "diary" user-emacs-directory))
   (calendar-mark-holidays-flag t)
-  (calendar-mark-diary-entries-flag nil)
   (calendar-date-style 'iso))
 
 ;; French holidays, from https://irfu.cea.fr/Pisp/vianney.lebouteiller/emacs.html
@@ -155,7 +151,6 @@
 ;;;;; Org-babel
 (with-eval-after-load 'org
   (setq org-confirm-babel-evaluate nil)
-  (setq org-src-fontify-natively t)
   (setq org-src-preserve-indentation t)
   (setq org-src-persistent-message nil)
   (setq org-src-window-setup 'current-window)
@@ -293,13 +288,11 @@
         ("C-c C-g" . reftex-grep-document))
   :config
   (setq-default TeX-master nil ; by each new file AUCTEX will ask for a master fie.
-                TeX-PDF-mode t
                 TeX-engine 'xetex)     ; optional
 
   (setq TeX-auto-save t
         TeX-save-query nil       ; don't prompt for saving the .tex file
         TeX-parse-self t
-        TeX-show-compilation nil  ; if `t`, automatically shows compilation log
         LaTeX-babel-hyphen nil  ; Disable language-specific hyphen insertion.
         )
   (add-hook 'LaTeX-mode-hook 'reftex-mode)

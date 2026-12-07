@@ -220,7 +220,6 @@
 (use-package diff-hl
   :custom
   (diff-hl-draw-borders nil)
-  (diff-hl-side 'left)
   :hook (after-init . global-diff-hl-mode))
 
 ;;;; Python
@@ -414,12 +413,7 @@
     (advice-add cmd :before #'my/obsidian-ensure-vault)))
 
 ;;;; RST
-
-;;;;; plain
-(use-package rst
-  :ensure nil
-  :mode (("\\.rst\\'" . rst-mode)
-         ("\\.rest\\'" . rst-mode)))
+;; Emacs opens .rst and .rest files in `rst-mode'.
 
 ;;;;; sphinx
 (use-package sphinx-mode
@@ -459,7 +453,6 @@
   :custom
   ;; eglot seems to be the best option right now.
   (rustic-lsp-client 'eglot)
-  (rustic-format-on-save nil)
   ;; `rust-analyzer' is found on `exec-path' (rustup puts it in ~/.cargo/bin).
   :config
   (add-hook 'eglot-managed-mode-hook #'my/rust-eglot-tweaks))
@@ -591,7 +584,6 @@
   :custom
   (dashboard-banner-logo-title "Welcome to Emacs")
   (dashboard-startup-banner 'logo)
-  (dashboard-set-init-info t)
   (dashboard-icon-type 'nerd-icons)
   (dashboard-set-heading-icons t)
   (dashboard-set-file-icons t)
@@ -961,7 +953,6 @@
          ("M-p" . flymake-goto-prev-error)
          ("C-c !" . flymake-show-buffer-diagnostics))
   :custom
-  (flymake-no-changes-timeout 0.5)
   (flymake-mode-line-lighter "FM")
   :config
   ;; elisp-flymake-byte-compile only runs in trusted files (Emacs 30+):
