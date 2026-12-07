@@ -1,6 +1,10 @@
 # My Emacs configuration
 
-Configuration for Emacs 31, built with `package.el` and `use-package`.
+Configuration for Emacs 31, built with `package.el` and `use-package`. It
+also runs on Emacs 29 and 30, which miss a few newer features: minor-mode
+names are not collapsed in the mode line, and Emacs 29 has no `casual` menus
+(they need 30). On Emacs 29 the first start installs a newer Org, eglot and
+which-key, which newer versions have built in.
 
 ## Layout
 

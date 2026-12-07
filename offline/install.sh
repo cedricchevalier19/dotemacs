@@ -24,13 +24,19 @@ if ! command -v emacs >/dev/null; then
     echo "Emacs is not installed (or not on PATH)." >&2
     exit 1
 fi
-major=$(emacs --batch --eval '(princ emacs-major-version)')
-if [ "$major" -lt 30 ]; then
-    echo "Emacs $major is too old: this configuration needs Emacs 30 or later." >&2
-    exit 1
-fi
 if [ ! -f "$src/offline-packages/archive-contents" ]; then
     echo "$src is not an offline bundle (no offline-packages/)." >&2
+    exit 1
+fi
+major=$(emacs --batch --eval '(princ emacs-major-version)')
+if [ "$major" -lt 29 ]; then
+    echo "Emacs $major is too old: this configuration needs Emacs 29 or later." >&2
+    exit 1
+fi
+# Emacs 29 needs packages that newer versions have built in: pack.sh
+# downloads them, unless it could not reach the archives.
+if [ "$major" -lt 30 ] && ! grep -q '(which-key ' "$src/offline-packages/archive-contents"; then
+    echo "This bundle lacks the packages Emacs 29 needs: use Emacs 30 or later, or pack it again with internet access." >&2
     exit 1
 fi
 
