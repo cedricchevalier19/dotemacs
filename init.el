@@ -472,9 +472,8 @@
 ;;; Interface
 
 ;;;; Theme
-(use-package twilight-bright-theme
-  :config
-  (load-theme 'twilight-bright t))
+;; Built in (Emacs 28 and later), light, and designed for legible contrast.
+(load-theme 'modus-operandi t)
 
 ;;;; Fonts
 ;; Only applied when the font is installed.
