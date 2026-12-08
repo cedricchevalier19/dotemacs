@@ -299,38 +299,6 @@
   (add-hook 'TeX-mode-hook (lambda () (reftex-isearch-minor-mode)))
   )
 
-;;;;; Pandoc
-(use-package ox-pandoc
-  :disabled
-  :after (:all ox)
-  :custom
-  (org-pandoc-options '((standalone . t)))
-  :demand t
-  :config
-  (defun ox-pandoc--pdf-engine ()
-    "Set the default latex pdf engine to the one set by `org-latex-pdf-process'. "
-    (let ((syms (mapcar (lambda (x) (if (listp x) (if (listp (cdr x)) (cadr x) (cdr x)))) org-latex-pdf-engines))
-          (pred (lambda (sym) (eq (symbol-value sym) org-latex-pdf-process)))
-          (prefix "oxl-process-"))
-      (cadr (split-string (symbol-name (car (seq-filter pred syms))) prefix))))
-
-  (setq org-pandoc-options-for-beamer-pdf
-        `((pdf-engine . ,(ox-pandoc--pdf-engine)))
-        org-pandoc-options-for-latex-pdf
-        `((pdf-engine . ,(ox-pandoc--pdf-engine))))
-
-  (defun org-pandoc-pdf-engine-set (compiler)
-    "Set the latex pdf engine for `org-pandoc-export-to-latex-pdf'."
-    (interactive
-     (list (completing-read "Compiler: " org-latex-compilers)))
-    (setq org-pandoc-options-for-beamer-pdf
-          `((pdf-engine . ,compiler))
-          org-pandoc-options-for-latex-pdf
-          `((pdf-engine . ,compiler))))
-  ;; Open MS .doc?x files with system viewer.
-  (when (symbolp 'org-file-apps)
-    (add-to-list 'org-file-apps '("\\.docx?\\'" . system))))
-
 ;;;; ref
 (use-package citar
   :if (file-exists-p org-bibfile)
