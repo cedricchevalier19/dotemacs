@@ -437,18 +437,17 @@
 ;; From https://www.bytedude.com/setting-up-rust-support-in-emacs/
 (defun my/rust-eglot-tweaks ()
   "Quieter eglot in Rust buffers only."
-  (when (derived-mode-p 'rust-mode 'rustic-mode)
+  (when (derived-mode-p 'rust-mode)
     ;; Prevent automatic syntax checking, which was causing lags and stutters.
     (setq-local eglot-send-changes-idle-time (* 60 60))
     ;; Disable the doc popups in the minibuffer.
     (eldoc-mode -1)))
 
-(use-package rustic
-  :defer t
-  :custom
-  ;; eglot seems to be the best option right now.
-  (rustic-lsp-client 'eglot)
-  ;; `rust-analyzer' is found on `exec-path' (rustup puts it in ~/.cargo/bin).
+;; rust-mode with eglot, which starts `rust-analyzer' (found on `exec-path':
+;; rustup puts it in ~/.cargo/bin). Cargo commands are under C-c C-c:
+;; C-u build, C-k check, C-t test, C-r run, C-l clippy.
+(use-package rust-mode
+  :hook (rust-mode . eglot-ensure)
   :config
   (add-hook 'eglot-managed-mode-hook #'my/rust-eglot-tweaks))
 
