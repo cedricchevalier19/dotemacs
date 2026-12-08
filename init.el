@@ -140,6 +140,10 @@
 (setq isearch-lazy-count t)
 ;; `C-c D' duplicates the line, or the selection when there is one.
 (keymap-global-set "C-c D" #'duplicate-dwim)
+;; Wrapped lines are indented like the line they continue (list items,
+;; quotes...).  Emacs 30 and later.
+(when (fboundp 'global-visual-wrap-prefix-mode)
+  (global-visual-wrap-prefix-mode))
 ;; `C-x C-b' opens ibuffer: buffers grouped by mode, sorting, filtering, and
 ;; marking several to save, kill or search them at once.
 (keymap-global-set "<remap> <list-buffers>" #'ibuffer)
