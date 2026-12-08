@@ -136,6 +136,8 @@
 ;; not fill the kill ring with repeats.
 (setq save-interprogram-paste-before-kill t
       kill-do-not-save-duplicates t)
+;; Isearch shows the match number and the total ("3/12") in its prompt.
+(setq isearch-lazy-count t)
 
 ;;; Programming
 
