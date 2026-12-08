@@ -101,7 +101,7 @@
 ;; Hide noisy minor-mode lighters with the Emacs 31 built-in instead of the
 ;; `diminish' package: they are collapsed into a single indicator.
 (setq mode-line-collapse-minor-modes
-      '(smartparens-mode highlight-parentheses-mode olivetti-mode))
+      '(highlight-parentheses-mode olivetti-mode))
 
 (setq custom-file (expand-file-name "local/custom.el" user-emacs-directory))
 (load custom-file 'noerror 'nomessage)
@@ -451,9 +451,8 @@
   (add-hook 'eglot-managed-mode-hook #'my/rust-eglot-tweaks))
 
 ;;;; Parentheses
-(use-package smartparens
-  :config
-  (smartparens-global-mode))
+;; Typing an opening bracket or quote inserts its closing one.
+(electric-pair-mode)
 
 (use-package highlight-parentheses
   :config (global-highlight-parentheses-mode))
