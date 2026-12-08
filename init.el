@@ -455,10 +455,7 @@
 ;;;; Parentheses
 (use-package smartparens
   :config
-  (smartparens-global-mode)
-  ;; (sp-local-pair 'org-mode "*" "*")
-  ;; (sp-local-pair 'org-mode "_" "_")
-  )
+  (smartparens-global-mode))
 
 (use-package highlight-parentheses
   :config (global-highlight-parentheses-mode))
@@ -466,7 +463,7 @@
 ;; `show-paren-mode' is on by default; just make it instant.
 (setq show-paren-delay 0)
 
-;;;; Pantuml
+;;;; PlantUML
 (use-package plantuml-mode
   :defer t
   :custom
@@ -617,9 +614,7 @@
 ;;;; Consult
 ;; https://github.com/minad/consult
 
-;; Example configuration for Consult
 (use-package consult
-  ;; Replace bindings. Lazily loaded due by `use-package'.
   :bind (;; C-c bindings (mode-specific-map)
          ("C-c h" . consult-history)
          ("C-c m" . consult-mode-command)
@@ -673,27 +668,22 @@
   ;; relevant when you use the default completion UI.
   :hook (completion-list-mode . consult-preview-at-point-mode)
 
-  ;; The :init configuration is always executed (Not lazy)
   :init
-
-  ;; Optionally configure the register formatting. This improves the register
-  ;; preview for `consult-register', `consult-register-load',
+  ;; Register formatting: improves the register preview for
+  ;; `consult-register', `consult-register-load',
   ;; `consult-register-store' and the Emacs built-ins.
   (setq register-preview-delay 0.5
         register-preview-function #'consult-register-format)
 
-  ;; Optionally tweak the register preview window.
-  ;; This adds thin lines, sorting and hides the mode line of the window.
+  ;; Register preview window: adds thin lines, sorting and hides the mode
+  ;; line of the window.
   (advice-add #'register-preview :override #'consult-register-window)
 
   ;; Use Consult to select xref locations with preview
   (setq xref-show-xrefs-function #'consult-xref
         xref-show-definitions-function #'consult-xref)
 
-  ;; Configure other variables and modes in the :config section,
-  ;; after lazily loading the package.
   :config
-
   ;; Preview after a short pause for the commands that search or open files.
   (consult-customize
    consult-theme :preview-key '(:debounce 0.2 any)
@@ -718,41 +708,31 @@
 ;;;;; Marginalia
 ;; https://github.com/minad/marginalia
 
-;; Enable rich annotations using the Marginalia package
+;; Annotations next to the candidates (M-A cycles their detail).
 (use-package marginalia
-  ;; Either bind `marginalia-cycle' globally or only in the minibuffer
   :bind (("M-A" . marginalia-cycle)
          :map minibuffer-local-map
          ("M-A" . marginalia-cycle))
 
-  ;; The :init configuration is always executed (Not lazy!)
   :init
-
-  ;; Must be in the :init section of use-package such that the mode gets
-  ;; enabled right away. Note that this forces loading the package.
   (marginalia-mode))
 
 (use-package embark
-
   :bind
-  (("C-." . embark-act)         ;; pick some comfortable binding
-   ("C-;" . embark-dwim)        ;; good alternative: M-.
+  (("C-." . embark-act)
+   ("C-;" . embark-dwim)
    ("C-h B" . embark-bindings)) ;; alternative for `describe-bindings'
-
   :init
-
-  ;; Optionally replace the key help with a completing-read interface
+  ;; The key help after a prefix (e.g. C-x C-h) is a completing-read list.
   (setq prefix-help-command #'embark-prefix-help-command)
-
   :config
-
   ;; Hide the mode line of the Embark live/completions buffers
   (add-to-list 'display-buffer-alist
                '("\\`\\*Embark Collect \\(Live\\|Completions\\)\\*"
                  nil
                  (window-parameters (mode-line-format . none)))))
 
-;; Consult users will also want the embark-consult package.
+;; Consult previews in Embark collect buffers.
 (use-package embark-consult
   :hook
   (embark-collect-mode . consult-preview-at-point-mode))
@@ -765,8 +745,7 @@
   :custom
   (wgrep-auto-save-buffer t))
 
-;;;;; Vertigo
-;; Enable vertico
+;;;;; Vertico
 (use-package vertico
   :init
   (vertico-mode))
@@ -788,7 +767,7 @@
   :init
   (savehist-mode))
 
-;; A few more useful configurations...
+;; Minibuffer settings.
 (use-package emacs
   :ensure nil
   :init
@@ -812,7 +791,7 @@
   ;; Enable recursive minibuffers
   (setq enable-recursive-minibuffers t))
 
-;; Optionally use the `orderless' completion style.
+;; Space-separated parts of a candidate, in any order.
 (use-package orderless
   :init
   (setq completion-styles '(orderless flex)

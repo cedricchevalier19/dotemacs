@@ -22,7 +22,7 @@
                   (delete-dups (append file-name-handler-alist
                                        my--file-name-handler-alist)))))
 
-;; Packages are initialized explicitly in config.el.
+;; Packages are initialized explicitly in init.el.
 (setq package-enable-at-startup nil)
 
 ;; Prefer newer source over stale byte-code.
