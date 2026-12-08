@@ -197,7 +197,11 @@
 ;;;;; Magit
 
 (use-package magit
-  :bind (("C-x g" . magit-status)))
+  :bind (("C-x g" . magit-status))
+  :custom
+  ;; Highlight the words that changed, in every diff hunk (by default,
+  ;; in none).
+  (magit-diff-refine-hunk 'all))
 
 ;; TODO, FIXME, HACK... comments: highlighted in code and text buffers, with
 ;; `M-g t' / `M-g T' to go to the next / previous one and `M-s t' to list
