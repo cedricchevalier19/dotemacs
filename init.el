@@ -504,8 +504,11 @@
 (use-package which-key
   :hook (after-init . which-key-mode))
 
-;;;; Regular expressions
-(use-package visual-regexp-steroids
+;;;; Search and replace
+;; M-x visual-replace (or visual-replace-regexp): edit the text and its
+;; replacement together, with a live preview of the matches; TAB switches
+;; between the two. `visual-replace-global-mode' would put it on M-%.
+(use-package visual-replace
   :defer t)
 
 ;;;; Casual
