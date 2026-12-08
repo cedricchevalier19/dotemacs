@@ -528,8 +528,13 @@
 ;;;; Multiple-cursors
 ;; "C-c m" is taken by `consult-mode-command', which silently overrode the
 ;; old "C-c m c" binding; use the key suggested by multiple-cursors instead.
+;; `C->' / `C-<' add a cursor at the next / previous occurrence of the
+;; selection (or the word at point), `C-c C-<' at every occurrence.
 (use-package multiple-cursors
-  :bind (("C-S-c C-S-c" . mc/edit-lines)))
+  :bind (("C-S-c C-S-c" . mc/edit-lines)
+         ("C->" . mc/mark-next-like-this)
+         ("C-<" . mc/mark-previous-like-this)
+         ("C-c C-<" . mc/mark-all-like-this)))
 
 ;;;; Avy
 ;; Jump to any visible text: `C-:', type a few characters of the target,
