@@ -123,7 +123,6 @@
         (holiday-fixed 2 2 "Chandeleur")
         (holiday-fixed 2 14 "Saint Valentin")
         (holiday-fixed 5 1 "Fête du travail")
-        (holiday-fixed 5 8 "Commémoration de la capitulation de l'Allemagne en 1945")
         (holiday-fixed 6 21 "Fête de la musique")
         (holiday-fixed 11 2 "Commémoration des fidèles défunts")
         (holiday-fixed 12 25 "Noël")
