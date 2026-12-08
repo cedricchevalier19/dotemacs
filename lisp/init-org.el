@@ -288,7 +288,10 @@ list of such variables to choose from.")
         )
   (add-hook 'LaTeX-mode-hook #'reftex-mode)
   ;; Isearch searches every file of a multi-file document, not only this one.
-  (add-hook 'TeX-mode-hook #'reftex-isearch-minor-mode)
+  ;; It needs reftex-mode, so it goes last in the hook. Pass 1: with no
+  ;; argument the mode toggles, and the first call adds it to
+  ;; `reftex-mode-hook' for the next buffers, where reftex turns it on.
+  (add-hook 'LaTeX-mode-hook (lambda () (reftex-isearch-minor-mode 1)) 90)
   )
 
 ;;;; ref
