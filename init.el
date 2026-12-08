@@ -816,20 +816,6 @@
 
 ;;;; Indent
 
-;;;;; Indent
-(use-package indent-tools
-  :bind (("C-c >" . indent-tools-hydra/body))
-  :config
-  ;; The hydra calls helm-imenu and undo-tree-undo, which are not installed.
-  ;; `eval' delays expanding `defhydra+' until indent-tools is loaded: the
-  ;; macro needs the hydra's definition, and when hydra is already loaded
-  ;; (e.g. right after installing packages) loading init.el would otherwise
-  ;; expand it eagerly and fail.
-  (eval '(defhydra+ indent-tools-hydra ()
-           ("i" consult-imenu)
-           ("_" undo))
-        t))
-
 ;;;;; editor config
 (use-package editorconfig
   :defer 0.3
