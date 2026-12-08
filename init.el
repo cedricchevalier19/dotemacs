@@ -138,6 +138,8 @@
       kill-do-not-save-duplicates t)
 ;; Isearch shows the match number and the total ("3/12") in its prompt.
 (setq isearch-lazy-count t)
+;; `C-c D' duplicates the line, or the selection when there is one.
+(keymap-global-set "C-c D" #'duplicate-dwim)
 
 ;;; Programming
 
