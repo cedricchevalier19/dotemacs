@@ -15,6 +15,14 @@
 (defvar org-inbox-file)
 (defvar org-bibfile)
 (defvar my/plantuml-jar)
+;; Defined in ox-latex, which is loaded before the code that uses them.
+(defvar org-latex-hyperref-template)
+(defvar org-latex-src-block-backend)
+(defvar org-latex-minted-options)
+(defvar org-latex-compiler)
+(defvar org-latex-compilers)
+(defvar org-latex-pdf-process)
+(defvar org-latex-logfiles-extensions)
 
 ;;;; Main config
 (use-package org
