@@ -146,15 +146,14 @@
 ;;; Programming
 
 ;;;; Formatting
+;; Formats on save with the usual tool for each language (clang-format for
+;; C and C++, ...). M-x apheleia-format-buffer formats without saving.
 (use-package apheleia
   :config
   ;; Python: sort imports and format with ruff instead of black.
   (dolist (mode '(python-mode python-ts-mode))
     (setf (alist-get mode apheleia-mode-alist) '(ruff-isort ruff)))
   (apheleia-global-mode +1))
-
-(use-package clang-format
-  :defer t)
 
 ;;;; Documentation
 (use-package devdocs
