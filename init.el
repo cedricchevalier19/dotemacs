@@ -32,7 +32,7 @@
     (setq package-archives `(("offline" . ,my/offline-archive))
           ;; The bundle carries no signatures.
           package-check-signature nil)
-  (add-to-list 'package-archives '("gnu"   . "https://elpa.gnu.org/packages/"))
+  ;; GNU and NonGNU ELPA are there by default.
   (add-to-list 'package-archives '("melpa" . "https://melpa.org/packages/")))
 (package-initialize)
 
@@ -45,15 +45,12 @@
     (package-refresh-contents))
   (package-install (cadr (assq 'org package-archive-contents))))
 
-(unless (package-installed-p 'use-package)
-  (package-refresh-contents)
-  (package-install 'use-package))
+;; use-package and bind-key are built in (Emacs 29 and later), and
+;; use-package loads bind-key for `:bind'.
 (eval-and-compile
   (require 'use-package)
   (setq use-package-always-ensure t
         use-package-expand-minimally t))
-
-(use-package bind-key)
 
 ;;;; Customization
 
@@ -82,8 +79,6 @@
 ;;; Generic
 
 (use-package no-littering
-  :demand t
-  :commands (no-littering-expand-etc-file-name)
   :init
   (require 'recentf)
 
@@ -100,7 +95,6 @@
 ;; `load-prefer-newer' is set in early-init.el.
 ;;;; auto compile
 (use-package auto-compile
-  :demand t
   :init
   (auto-compile-on-load-mode))
 
@@ -185,10 +179,9 @@
 
 ;;;;; Edit
 (use-package cmake-mode
-  :mode ("CMakeLists\\.txt\\'" "\\.cmake\\'"))
+  :defer t)
 
 (use-package cmake-font-lock
-  :after (cmake-mode)
   :hook (cmake-mode . cmake-font-lock-activate))
 
 ;;;; Meson
@@ -223,7 +216,6 @@
 (use-package diff-hl
   :custom
   (diff-hl-draw-borders nil)
-  (diff-hl-side 'left)
   :hook (after-init . global-diff-hl-mode))
 
 ;;;; Python
@@ -244,7 +236,7 @@
 
 ;;;; Yaml
 (use-package yaml-mode
-  :mode ("\\.ya?ml\\'" . yaml-mode))
+  :defer t)
 
 ;;;; Docker
 (use-package docker
@@ -386,7 +378,6 @@
     (obsidian-enable-minor-mode)))
 
 (use-package obsidian
-  :defer t
   :hook (markdown-mode . my/obsidian-maybe-enable)
   :bind (("C-c o j" . obsidian-jump)
          ("C-c o s" . obsidian-search)
@@ -417,12 +408,7 @@
     (advice-add cmd :before #'my/obsidian-ensure-vault)))
 
 ;;;; RST
-
-;;;;; plain
-(use-package rst
-  :ensure nil
-  :mode (("\\.rst\\'" . rst-mode)
-         ("\\.rest\\'" . rst-mode)))
+;; Emacs opens .rst and .rest files in `rst-mode'.
 
 ;;;;; sphinx
 (use-package sphinx-mode
@@ -441,7 +427,7 @@
 ;;;;; Fish support
 
 (use-package fish-mode
-  :mode ("\\.fish\\'"))
+  :defer t)
 
 ;;;; Rust
 ;; `rust-analyser' must be installed before (https://rust-analyzer.github.io/manual.html#installation)
@@ -462,7 +448,6 @@
   :custom
   ;; eglot seems to be the best option right now.
   (rustic-lsp-client 'eglot)
-  (rustic-format-on-save nil)
   ;; `rust-analyzer' is found on `exec-path' (rustup puts it in ~/.cargo/bin).
   :config
   (add-hook 'eglot-managed-mode-hook #'my/rust-eglot-tweaks))
@@ -470,10 +455,7 @@
 ;;;; Parentheses
 (use-package smartparens
   :config
-  (smartparens-global-mode)
-  ;; (sp-local-pair 'org-mode "*" "*")
-  ;; (sp-local-pair 'org-mode "_" "_")
-  )
+  (smartparens-global-mode))
 
 (use-package highlight-parentheses
   :config (global-highlight-parentheses-mode))
@@ -481,9 +463,9 @@
 ;; `show-paren-mode' is on by default; just make it instant.
 (setq show-paren-delay 0)
 
-;;;; Pantuml
+;;;; PlantUML
 (use-package plantuml-mode
-  :mode ("\\.plantuml\\'")
+  :defer t
   :custom
   (plantuml-jar-path my/plantuml-jar)
   ;; Use the `plantuml' executable when installed (e.g. Homebrew), else the jar.
@@ -526,7 +508,7 @@
 
 ;;;; Regular expressions
 (use-package visual-regexp-steroids
-  :commands vr/replace)
+  :defer t)
 
 ;;;; Casual
 ;; Needs Emacs 30 or later (`:if' would not stop use-package installing it).
@@ -590,11 +572,9 @@
       (setq nerd-icons-font-family family))))
 
 (use-package dashboard
-  :demand t
   :custom
   (dashboard-banner-logo-title "Welcome to Emacs")
   (dashboard-startup-banner 'logo)
-  (dashboard-set-init-info t)
   (dashboard-icon-type 'nerd-icons)
   (dashboard-set-heading-icons t)
   (dashboard-set-file-icons t)
@@ -634,9 +614,7 @@
 ;;;; Consult
 ;; https://github.com/minad/consult
 
-;; Example configuration for Consult
 (use-package consult
-  ;; Replace bindings. Lazily loaded due by `use-package'.
   :bind (;; C-c bindings (mode-specific-map)
          ("C-c h" . consult-history)
          ("C-c m" . consult-mode-command)
@@ -690,64 +668,33 @@
   ;; relevant when you use the default completion UI.
   :hook (completion-list-mode . consult-preview-at-point-mode)
 
-  ;; The :init configuration is always executed (Not lazy)
   :init
-
-  ;; Optionally configure the register formatting. This improves the register
-  ;; preview for `consult-register', `consult-register-load',
+  ;; Register formatting: improves the register preview for
+  ;; `consult-register', `consult-register-load',
   ;; `consult-register-store' and the Emacs built-ins.
   (setq register-preview-delay 0.5
         register-preview-function #'consult-register-format)
 
-  ;; Optionally tweak the register preview window.
-  ;; This adds thin lines, sorting and hides the mode line of the window.
+  ;; Register preview window: adds thin lines, sorting and hides the mode
+  ;; line of the window.
   (advice-add #'register-preview :override #'consult-register-window)
 
   ;; Use Consult to select xref locations with preview
   (setq xref-show-xrefs-function #'consult-xref
         xref-show-definitions-function #'consult-xref)
 
-  ;; Configure other variables and modes in the :config section,
-  ;; after lazily loading the package.
   :config
-
-  ;; Optionally configure preview. The default value
-  ;; is 'any, such that any key triggers the preview.
-  ;; (setq consult-preview-key 'any)
-  ;; (setq consult-preview-key (kbd "M-."))
-  ;; (setq consult-preview-key (list (kbd "<S-down>") (kbd "<S-up>")))
-  ;; For some commands and buffer sources it is useful to configure the
-  ;; :preview-key on a per-command basis using the `consult-customize' macro.
+  ;; Preview after a short pause for the commands that search or open files.
   (consult-customize
    consult-theme :preview-key '(:debounce 0.2 any)
    consult-ripgrep consult-git-grep consult-grep
    consult-bookmark consult-recent-file consult-xref
    consult-source-bookmark consult-source-file-register
    consult-source-recent-file consult-source-project-recent-file
-   ;; :preview-key (kbd "M-.")
    :preview-key '(:debounce 0.4 any))
 
-  ;; Optionally configure the narrowing key.
-  ;; Both < and C-+ work reasonably well.
-  (setq consult-narrow-key "<") ;; (kbd "C-+")
-
-  ;; Optionally make narrowing help available in the minibuffer.
-  ;; You may want to use `embark-prefix-help-command' or which-key instead.
-  ;; (define-key consult-narrow-map (vconcat consult-narrow-key "?") #'consult-narrow-help)
-
-  ;; By default `consult-project-function' uses `project-root' from project.el.
-  ;; Optionally configure a different project root function.
-  ;; There are multiple reasonable alternatives to chose from.
-  ;;;; 1. project.el (the default)
-  ;; (setq consult-project-function #'consult--default-project--function)
-  ;;;; 2. projectile.el (projectile-project-root)
-  ;; (autoload 'projectile-project-root "projectile")
-  ;; (setq consult-project-function (lambda (_) (projectile-project-root)))
-  ;;;; 3. vc.el (vc-root-dir)
-  ;; (setq consult-project-function (lambda (_) (vc-root-dir)))
-  ;;;; 4. locate-dominating-file
-  ;; (setq consult-project-function (lambda (_) (locate-dominating-file "." ".git")))
-  )
+  ;; Narrow the candidates to one kind (buffers, files...) with "<".
+  (setq consult-narrow-key "<"))
 
 (use-package consult-dir
   :bind (("C-x C-d" . consult-dir)
@@ -756,47 +703,36 @@
          ("C-x C-j" . consult-dir-jump-file)))
 
 (use-package consult-eglot
-  :after eglot
-  :commands consult-eglot-symbols)
+  :defer t)
 
 ;;;;; Marginalia
 ;; https://github.com/minad/marginalia
 
-;; Enable rich annotations using the Marginalia package
+;; Annotations next to the candidates (M-A cycles their detail).
 (use-package marginalia
-  ;; Either bind `marginalia-cycle' globally or only in the minibuffer
   :bind (("M-A" . marginalia-cycle)
          :map minibuffer-local-map
          ("M-A" . marginalia-cycle))
 
-  ;; The :init configuration is always executed (Not lazy!)
   :init
-
-  ;; Must be in the :init section of use-package such that the mode gets
-  ;; enabled right away. Note that this forces loading the package.
   (marginalia-mode))
 
 (use-package embark
-
   :bind
-  (("C-." . embark-act)         ;; pick some comfortable binding
-   ("C-;" . embark-dwim)        ;; good alternative: M-.
+  (("C-." . embark-act)
+   ("C-;" . embark-dwim)
    ("C-h B" . embark-bindings)) ;; alternative for `describe-bindings'
-
   :init
-
-  ;; Optionally replace the key help with a completing-read interface
+  ;; The key help after a prefix (e.g. C-x C-h) is a completing-read list.
   (setq prefix-help-command #'embark-prefix-help-command)
-
   :config
-
   ;; Hide the mode line of the Embark live/completions buffers
   (add-to-list 'display-buffer-alist
                '("\\`\\*Embark Collect \\(Live\\|Completions\\)\\*"
                  nil
                  (window-parameters (mode-line-format . none)))))
 
-;; Consult users will also want the embark-consult package.
+;; Consult previews in Embark collect buffers.
 (use-package embark-consult
   :hook
   (embark-collect-mode . consult-preview-at-point-mode))
@@ -809,24 +745,10 @@
   :custom
   (wgrep-auto-save-buffer t))
 
-;;;;; Vertigo
-;; Enable vertico
+;;;;; Vertico
 (use-package vertico
   :init
-  (vertico-mode)
-
-  ;; Different scroll margin
-  ;; (setq vertico-scroll-margin 0)
-
-  ;; Show more candidates
-  ;; (setq vertico-count 20)
-
-  ;; Grow and shrink the Vertico minibuffer
-  ;; (setq vertico-resize t)
-
-  ;; Optionally enable cycling for `vertico-next' and `vertico-previous'.
-  ;; (setq vertico-cycle t)
-  )
+  (vertico-mode))
 
 ;; Comes with vertico. In file prompts, DEL deletes a whole directory and
 ;; typing `~/' or `/' after a path starts over from there.
@@ -845,7 +767,7 @@
   :init
   (savehist-mode))
 
-;; A few more useful configurations...
+;; Minibuffer settings.
 (use-package emacs
   :ensure nil
   :init
@@ -866,20 +788,12 @@
         '(read-only t cursor-intangible t face minibuffer-prompt))
   (add-hook 'minibuffer-setup-hook #'cursor-intangible-mode)
 
-  ;; Emacs 28: Hide commands in M-x which do not work in the current mode.
-  ;; Vertico commands are hidden in normal buffers.
-  ;; (setq read-extended-command-predicate
-  ;;       #'command-completion-default-include-p)
-
   ;; Enable recursive minibuffers
   (setq enable-recursive-minibuffers t))
 
-;; Optionally use the `orderless' completion style.
+;; Space-separated parts of a candidate, in any order.
 (use-package orderless
   :init
-  ;; Configure a custom style dispatcher (see the Consult wiki)
-  ;; (setq orderless-style-dispatchers '(+orderless-dispatch)
-  ;;       orderless-component-separator #'orderless-escapable-split-on-space)
   (setq completion-styles '(orderless flex)
         completion-category-defaults nil
         completion-category-overrides '((file (styles partial-completion)) (eglot (styles . (orderless flex))))))
@@ -888,36 +802,19 @@
 ;; `corfu' is used
 
 (use-package corfu
-  ;; Optional customizations
   :custom
   (corfu-cycle t)                ;; Enable cycling for `corfu-next/previous'
   (corfu-auto t)                 ;; Enable auto completion
-  ;; (corfu-separator ?\s)          ;; Orderless field separator
-  ;; (corfu-quit-at-boundary nil)   ;; Never quit at completion boundary
-  ;; (corfu-quit-no-match nil)      ;; Never quit, even if there is no match
-  ;; (corfu-preview-current nil)    ;; Disable current candidate preview
-  ;; (corfu-preselect-first nil)    ;; Disable candidate preselection
-  ;; (corfu-on-exact-match nil)     ;; Configure handling of exact matches
-  ;; (corfu-scroll-margin 5)        ;; Use scroll margin
-
-  ;; Enable Corfu only for certain modes.
-  ;; :hook ((prog-mode . corfu-mode)
-  ;;        (shell-mode . corfu-mode)
-  ;;        (eshell-mode . corfu-mode))
-
   :bind (:map corfu-map
               ("C-j" . corfu-next)
               ("C-k" . corfu-previous)
               ("TAB" . corfu-insert)
               ("RET" . nil))
 
-  ;; Recommended: Enable Corfu globally.
-  ;; This is recommended since Dabbrev can be used globally (M-/).
-  ;; See also `corfu-excluded-modes'.
+  ;; Corfu in every buffer; M-i completes at point.
   :init
   (global-corfu-mode)
-  (global-set-key (kbd "M-i") #'completion-at-point)
-  )
+  (keymap-global-set "M-i" #'completion-at-point))
 
 ;;;; Indent
 
@@ -945,7 +842,6 @@
 ;;;;; Core
 (use-package eglot
   :ensure nil
-  :defer t
   ;; Completion styles for eglot are set with orderless above.
   :hook ((c-mode c++-mode c-ts-mode c++-ts-mode) . eglot-ensure)
   :init
@@ -964,7 +860,6 @@
          ("M-p" . flymake-goto-prev-error)
          ("C-c !" . flymake-show-buffer-diagnostics))
   :custom
-  (flymake-no-changes-timeout 0.5)
   (flymake-mode-line-lighter "FM")
   :config
   ;; elisp-flymake-byte-compile only runs in trusted files (Emacs 30+):

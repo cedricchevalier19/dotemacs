@@ -15,11 +15,18 @@
 (defvar org-inbox-file)
 (defvar org-bibfile)
 (defvar my/plantuml-jar)
+;; Defined in ox-latex, which is loaded before the code that uses them.
+(defvar org-latex-hyperref-template)
+(defvar org-latex-src-block-backend)
+(defvar org-latex-minted-options)
+(defvar org-latex-compiler)
+(defvar org-latex-compilers)
+(defvar org-latex-pdf-process)
+(defvar org-latex-logfiles-extensions)
 
 ;;;; Main config
 (use-package org
-  :mode (("\\.org\\'" . org-mode)
-         ("\\.org\\.draft\\'" . org-mode))
+  :mode ("\\.org\\.draft\\'" . org-mode)
 
   :config
   (require 'org-inlinetask)
@@ -34,7 +41,6 @@
   (org-hide-emphasis-markers t)
   (org-use-sub-superscripts '{})
   (org-use-speed-commands t)
-  (org-yank-folded-subtrees t)
   (org-yank-adjusted-subtrees t)
 
   (org-capture-templates
@@ -70,7 +76,6 @@
                                        ("TODO" ("WAITING") ("CANCELLED"))
                                        ("NEXT" ("WAITING") ("CANCELLED"))
                                        ("DONE" ("WAITING") ("CANCELLED")))
-        org-use-tag-inheritance t
         org-tag-alist '(("Research") ("Collab") ("Teaching") ("Codesign")
                         ("Kokkos") ("C++") ("Rust") ("Arcane")
                         ("docs") ("code") ("review")
@@ -107,7 +112,6 @@
   :custom
   (diary-file (expand-file-name "diary" user-emacs-directory))
   (calendar-mark-holidays-flag t)
-  (calendar-mark-diary-entries-flag nil)
   (calendar-date-style 'iso))
 
 ;; French holidays, from https://irfu.cea.fr/Pisp/vianney.lebouteiller/emacs.html
@@ -127,7 +131,6 @@
         (holiday-fixed 2 2 "Chandeleur")
         (holiday-fixed 2 14 "Saint Valentin")
         (holiday-fixed 5 1 "Fête du travail")
-        (holiday-fixed 5 8 "Commémoration de la capitulation de l'Allemagne en 1945")
         (holiday-fixed 6 21 "Fête de la musique")
         (holiday-fixed 11 2 "Commémoration des fidèles défunts")
         (holiday-fixed 12 25 "Noël")
@@ -155,9 +158,8 @@
 ;;;;; Org-babel
 (with-eval-after-load 'org
   (setq org-confirm-babel-evaluate nil)
-  (setq org-src-fontify-natively t)
   (setq org-src-preserve-indentation t)
-  (setq org-src-persistent-message nil)
+  (setq org-edit-src-persistent-message nil)
   (setq org-src-window-setup 'current-window)
 
   (org-babel-do-load-languages 'org-babel-load-languages
@@ -195,53 +197,49 @@
 	  ("breaklines" "true")
 	  ("fontsize" "\\tiny")))
   (setq org-latex-compiler "xelatex")
-  (defcustom org-latex-minted-from-org-p 't
-    "If non-nil, then included minted in `org-latex-packages-alist'
-      and get options from `org-latex-minted-options'."
-    :type 'boolean
-    :group 'org-export-latex
-    :version "26.1"
-    :package-version '(Org . "9.0"))
+  (defvar my/org-latex-minted-p t
+    "Non-nil when minted is in `org-latex-packages-alist'.
+It then takes its options from `org-latex-minted-options'.")
+  ;; Source blocks are exported with minted (see above), but Org does not
+  ;; load the package itself: add it. `my/org-latex-toggle-minted'
+  ;; takes it out and puts it back.
+  (add-to-list 'org-latex-packages-alist '("newfloat" "minted") t)
 
-  (defun org-latex-toggle-minted-from-org ()
-    "Toggle `org-latex-minted-from-org-p'."
+  (defun my/org-latex-toggle-minted ()
+    "Toggle `my/org-latex-minted-p'."
     (interactive)
-    (cl-flet ((nominted (pkg) (not (string= (cadr pkg) "minted"))))
-      (if (not org-latex-minted-from-org-p)
-          (setq org-latex-packages-alist
-                (append org-latex-packages-alist '(("newfloat" "minted"))))
-        (setq org-latex-packages-alist (seq-filter #'nominted org-latex-packages-alist)))
-      (setq org-latex-minted-from-org-p (not org-latex-minted-from-org-p))
-      (message "org minted %s" (if org-latex-minted-from-org-p
-                                   "enabled" "disabled"))))
+    (setq org-latex-packages-alist
+          (if my/org-latex-minted-p
+              (seq-remove (lambda (pkg) (equal (cadr pkg) "minted"))
+                          org-latex-packages-alist)
+            (append org-latex-packages-alist '(("newfloat" "minted")))))
+    (setq my/org-latex-minted-p (not my/org-latex-minted-p))
+    (message "org minted %s" (if my/org-latex-minted-p
+                                 "enabled" "disabled")))
   ;; Latex process
-  (setq oxl-process-bibtex
-        '("latexmk -pdflatex='pdflatex -interaction=nonstopmode -shell-escape' -synctex=1 -pdf -bibtex -f %f"))
+  (defvar oxl-process-bibtex
+    '("latexmk -pdflatex='pdflatex -interaction=nonstopmode -shell-escape' -synctex=1 -pdf -bibtex -f %f"))
+  (defvar oxl-process-biber
+    '("latexmk -pdflatex='pdflatex -interaction=nonstopmode -shell-escape' -synctex=1 -pdf -biber -f %f"))
+  (defvar oxl-process-xelatex
+    '("latexmk -pdf -shell-escape -xelatex -f %f"))
+  (defvar oxl-process-lualatex
+    '("latexmk -pdf -synctex=1 -shell-escape -lualatex -f %f"))
 
-  (setq oxl-process-biber
-        '("latexmk -pdflatex='pdflatex -interaction=nonstopmode -shell-escape' -synctex=1 -pdf -biber -f %f"))
-
-  (setq oxl-process-xelatex
-        '("latexmk -pdf -shell-escape -xelatex -f %f"))
-
-  (setq oxl-process-lualatex
-        '("latexmk -pdf -synctex=1 -shell-escape -lualatex -f %f"))
-
-  (defcustom org-latex-pdf-engines
+  (defvar my/org-latex-pdf-engines
     '(("lualatex" . oxl-process-lualatex)
       ("xelatex" . oxl-process-xelatex)
       ("pdflatex" . (oxl-process-bibtex oxl-process-biber)))
-    "A list of LaTeX commands available to run when
-      `org-latex-export-to-pdf' is invoked."
-    :type '(choice (cons string symbol) (cons string (repeat symbol)))
-    :group 'org-export-latex
-    :version "26.1")
+    "LaTeX compilers offered by `my/org-latex-pdf-process-set'.
+Each maps to the variable holding its `org-latex-pdf-process', or to a
+list of such variables to choose from.")
 
-  (defun org-latex-pdf-process-set (compiler)
+  (defun my/org-latex-pdf-process-set (compiler)
+    "Export to PDF with COMPILER, and the process chosen for it."
     (interactive
-     (list (completing-read "Compiler: " org-latex-pdf-engines)))
+     (list (completing-read "Compiler: " my/org-latex-pdf-engines)))
     (if (member compiler org-latex-compilers)
-        (let ((process (cdr (assoc compiler org-latex-pdf-engines))))
+        (let ((process (cdr (assoc compiler my/org-latex-pdf-engines))))
           (setq org-latex-pdf-process (symbol-value
                                        (if (listp process)
                                            (intern (completing-read "Process:" process))
@@ -271,7 +269,6 @@
 (use-package mermaid-mode
   :defer t)
 (use-package ob-mermaid
-  :after org
   :defer t
   :config
   (setq ob-mermaid-cli-path
@@ -293,51 +290,20 @@
         ("C-c C-g" . reftex-grep-document))
   :config
   (setq-default TeX-master nil ; by each new file AUCTEX will ask for a master fie.
-                TeX-PDF-mode t
                 TeX-engine 'xetex)     ; optional
 
   (setq TeX-auto-save t
         TeX-save-query nil       ; don't prompt for saving the .tex file
         TeX-parse-self t
-        TeX-show-compilation nil  ; if `t`, automatically shows compilation log
         LaTeX-babel-hyphen nil  ; Disable language-specific hyphen insertion.
         )
-  (add-hook 'LaTeX-mode-hook 'reftex-mode)
-  ;; Add standard Sweave file extensions to the list of files recognized  by AuCTeX.
-  (add-hook 'TeX-mode-hook (lambda () (reftex-isearch-minor-mode)))
+  (add-hook 'LaTeX-mode-hook #'reftex-mode)
+  ;; Isearch searches every file of a multi-file document, not only this one.
+  ;; It needs reftex-mode, so it goes last in the hook. Pass 1: with no
+  ;; argument the mode toggles, and the first call adds it to
+  ;; `reftex-mode-hook' for the next buffers, where reftex turns it on.
+  (add-hook 'LaTeX-mode-hook (lambda () (reftex-isearch-minor-mode 1)) 90)
   )
-
-;;;;; Pandoc
-(use-package ox-pandoc
-  :disabled
-  :after (:all ox)
-  :custom
-  (org-pandoc-options '((standalone . t)))
-  :demand t
-  :config
-  (defun ox-pandoc--pdf-engine ()
-    "Set the default latex pdf engine to the one set by `org-latex-pdf-process'. "
-    (let ((syms (mapcar (lambda (x) (if (listp x) (if (listp (cdr x)) (cadr x) (cdr x)))) org-latex-pdf-engines))
-          (pred (lambda (sym) (eq (symbol-value sym) org-latex-pdf-process)))
-          (prefix "oxl-process-"))
-      (cadr (split-string (symbol-name (car (seq-filter pred syms))) prefix))))
-
-  (setq org-pandoc-options-for-beamer-pdf
-        `((pdf-engine . ,(ox-pandoc--pdf-engine)))
-        org-pandoc-options-for-latex-pdf
-        `((pdf-engine . ,(ox-pandoc--pdf-engine))))
-
-  (defun org-pandoc-pdf-engine-set (compiler)
-    "Set the latex pdf engine for `org-pandoc-export-to-latex-pdf'."
-    (interactive
-     (list (completing-read "Compiler: " org-latex-compilers)))
-    (setq org-pandoc-options-for-beamer-pdf
-          `((pdf-engine . ,compiler))
-          org-pandoc-options-for-latex-pdf
-          `((pdf-engine . ,compiler))))
-  ;; Open MS .doc?x files with system viewer.
-  (when (symbolp 'org-file-apps)
-    (add-to-list 'org-file-apps '("\\.docx?\\'" . system))))
 
 ;;;; ref
 (use-package citar
