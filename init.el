@@ -574,6 +574,8 @@
   ;; With two Dired windows side by side, copy (C) and rename (R) propose
   ;; the other one as the target.
   (dired-dwim-target t)
+  ;; Entering a directory replaces the Dired buffer instead of adding one.
+  (dired-kill-when-opening-new-dired-buffer t)
   :config
   (when (eq system-type 'darwin)
     (setq dired-use-ls-dired nil)))
