@@ -534,6 +534,14 @@
          :map isearch-mode-map
          ("C-:" . avy-isearch)))
 
+;;;; Expand region
+;; `C-=' selects the word at point, then each press grows the selection to
+;; the enclosing expression, string, list, sentence or defun (with
+;; tree-sitter when the buffer has it); `C-+' shrinks it back.
+(use-package expreg
+  :bind (("C-=" . expreg-expand)
+         ("C-+" . expreg-contract)))
+
 ;;;; Dimmer
 ;; https://github.com/gonewest818/dimmer.el
 
