@@ -534,6 +534,13 @@
          :map isearch-mode-map
          ("C-:" . avy-isearch)))
 
+;;;; Undo tree
+;; `C-c u' shows the undo history as a tree: move with the arrow keys (or
+;; f/b/n/p) to see the buffer at each state, RET to keep it, q to leave.
+;; `C-x u' and `C-/' still undo directly.
+(use-package vundo
+  :bind ("C-c u" . vundo))
+
 ;;;; Expand region
 ;; `C-=' selects the word at point, then each press grows the selection to
 ;; the enclosing expression, string, list, sentence or defun (with
