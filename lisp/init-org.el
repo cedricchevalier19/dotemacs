@@ -152,7 +152,7 @@
 (with-eval-after-load 'org
   (setq org-confirm-babel-evaluate nil)
   (setq org-src-preserve-indentation t)
-  (setq org-src-persistent-message nil)
+  (setq org-edit-src-persistent-message nil)
   (setq org-src-window-setup 'current-window)
 
   (org-babel-do-load-languages 'org-babel-load-languages
