@@ -136,6 +136,17 @@
 ;; not fill the kill ring with repeats.
 (setq save-interprogram-paste-before-kill t
       kill-do-not-save-duplicates t)
+;; Isearch shows the match number and the total ("3/12") in its prompt.
+(setq isearch-lazy-count t)
+;; `C-c D' duplicates the line, or the selection when there is one.
+(keymap-global-set "C-c D" #'duplicate-dwim)
+;; Wrapped lines are indented like the line they continue (list items,
+;; quotes...).  Emacs 30 and later.
+(when (fboundp 'global-visual-wrap-prefix-mode)
+  (global-visual-wrap-prefix-mode))
+;; `C-x C-b' opens ibuffer: buffers grouped by mode, sorting, filtering, and
+;; marking several to save, kill or search them at once.
+(keymap-global-set "<remap> <list-buffers>" #'ibuffer)
 
 ;;; Programming
 
@@ -186,7 +197,11 @@
 ;;;;; Magit
 
 (use-package magit
-  :bind (("C-x g" . magit-status)))
+  :bind (("C-x g" . magit-status))
+  :custom
+  ;; Highlight the words that changed, in every diff hunk (by default,
+  ;; in none).
+  (magit-diff-refine-hunk 'all))
 
 ;; TODO, FIXME, HACK... comments: highlighted in code and text buffers, with
 ;; `M-g t' / `M-g T' to go to the next / previous one and `M-s t' to list
@@ -517,8 +532,13 @@
 ;;;; Multiple-cursors
 ;; "C-c m" is taken by `consult-mode-command', which silently overrode the
 ;; old "C-c m c" binding; use the key suggested by multiple-cursors instead.
+;; `C->' / `C-<' add a cursor at the next / previous occurrence of the
+;; selection (or the word at point), `C-c C-<' at every occurrence.
 (use-package multiple-cursors
-  :bind (("C-S-c C-S-c" . mc/edit-lines)))
+  :bind (("C-S-c C-S-c" . mc/edit-lines)
+         ("C->" . mc/mark-next-like-this)
+         ("C-<" . mc/mark-previous-like-this)
+         ("C-c C-<" . mc/mark-all-like-this)))
 
 ;;;; Avy
 ;; Jump to any visible text: `C-:', type a few characters of the target,
@@ -529,6 +549,21 @@
          ("M-g l" . avy-goto-line)
          :map isearch-mode-map
          ("C-:" . avy-isearch)))
+
+;;;; Undo tree
+;; `C-c u' shows the undo history as a tree: move with the arrow keys (or
+;; f/b/n/p) to see the buffer at each state, RET to keep it, q to leave.
+;; `C-x u' and `C-/' still undo directly.
+(use-package vundo
+  :bind ("C-c u" . vundo))
+
+;;;; Expand region
+;; `C-=' selects the word at point, then each press grows the selection to
+;; the enclosing expression, string, list, sentence or defun (with
+;; tree-sitter when the buffer has it); `C-+' shrinks it back.
+(use-package expreg
+  :bind (("C-=" . expreg-expand)
+         ("C-+" . expreg-contract)))
 
 ;;;; Dimmer
 ;; https://github.com/gonewest818/dimmer.el
@@ -548,6 +583,12 @@
 ;;;; Dired
 (use-package dired
   :ensure nil
+  :custom
+  ;; With two Dired windows side by side, copy (C) and rename (R) propose
+  ;; the other one as the target.
+  (dired-dwim-target t)
+  ;; Entering a directory replaces the Dired buffer instead of adding one.
+  (dired-kill-when-opening-new-dired-buffer t)
   :config
   (when (eq system-type 'darwin)
     (setq dired-use-ls-dired nil)))
@@ -823,6 +864,13 @@
   :ensure nil
   ;; Completion styles for eglot are set with orderless above.
   :hook ((c-mode c++-mode c-ts-mode c++-ts-mode) . eglot-ensure)
+  ;; In buffers eglot manages: rename, code actions (fixes, refactorings),
+  ;; format, go to the implementations.
+  :bind (:map eglot-mode-map
+              ("C-c e r" . eglot-rename)
+              ("C-c e a" . eglot-code-actions)
+              ("C-c e f" . eglot-format)
+              ("C-c e i" . eglot-find-implementation))
   :init
   ;; Language servers installed by lsp-servers.sh
   (add-to-list 'exec-path (expand-file-name "~/opt/lsp-tools/bin")))
