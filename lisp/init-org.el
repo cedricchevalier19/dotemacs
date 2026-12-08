@@ -190,49 +190,41 @@
 	  ("breaklines" "true")
 	  ("fontsize" "\\tiny")))
   (setq org-latex-compiler "xelatex")
-  (defcustom org-latex-minted-from-org-p 't
-    "If non-nil, then included minted in `org-latex-packages-alist'
-      and get options from `org-latex-minted-options'."
-    :type 'boolean
-    :group 'org-export-latex
-    :version "26.1"
-    :package-version '(Org . "9.0"))
+  (defvar org-latex-minted-from-org-p t
+    "Non-nil when minted is in `org-latex-packages-alist'.
+It then takes its options from `org-latex-minted-options'.")
 
   (defun org-latex-toggle-minted-from-org ()
     "Toggle `org-latex-minted-from-org-p'."
     (interactive)
-    (cl-flet ((nominted (pkg) (not (string= (cadr pkg) "minted"))))
-      (if (not org-latex-minted-from-org-p)
-          (setq org-latex-packages-alist
-                (append org-latex-packages-alist '(("newfloat" "minted"))))
-        (setq org-latex-packages-alist (seq-filter #'nominted org-latex-packages-alist)))
-      (setq org-latex-minted-from-org-p (not org-latex-minted-from-org-p))
-      (message "org minted %s" (if org-latex-minted-from-org-p
-                                   "enabled" "disabled"))))
+    (setq org-latex-packages-alist
+          (if org-latex-minted-from-org-p
+              (seq-remove (lambda (pkg) (equal (cadr pkg) "minted"))
+                          org-latex-packages-alist)
+            (append org-latex-packages-alist '(("newfloat" "minted")))))
+    (setq org-latex-minted-from-org-p (not org-latex-minted-from-org-p))
+    (message "org minted %s" (if org-latex-minted-from-org-p
+                                 "enabled" "disabled")))
   ;; Latex process
-  (setq oxl-process-bibtex
-        '("latexmk -pdflatex='pdflatex -interaction=nonstopmode -shell-escape' -synctex=1 -pdf -bibtex -f %f"))
+  (defvar oxl-process-bibtex
+    '("latexmk -pdflatex='pdflatex -interaction=nonstopmode -shell-escape' -synctex=1 -pdf -bibtex -f %f"))
+  (defvar oxl-process-biber
+    '("latexmk -pdflatex='pdflatex -interaction=nonstopmode -shell-escape' -synctex=1 -pdf -biber -f %f"))
+  (defvar oxl-process-xelatex
+    '("latexmk -pdf -shell-escape -xelatex -f %f"))
+  (defvar oxl-process-lualatex
+    '("latexmk -pdf -synctex=1 -shell-escape -lualatex -f %f"))
 
-  (setq oxl-process-biber
-        '("latexmk -pdflatex='pdflatex -interaction=nonstopmode -shell-escape' -synctex=1 -pdf -biber -f %f"))
-
-  (setq oxl-process-xelatex
-        '("latexmk -pdf -shell-escape -xelatex -f %f"))
-
-  (setq oxl-process-lualatex
-        '("latexmk -pdf -synctex=1 -shell-escape -lualatex -f %f"))
-
-  (defcustom org-latex-pdf-engines
+  (defvar org-latex-pdf-engines
     '(("lualatex" . oxl-process-lualatex)
       ("xelatex" . oxl-process-xelatex)
       ("pdflatex" . (oxl-process-bibtex oxl-process-biber)))
-    "A list of LaTeX commands available to run when
-      `org-latex-export-to-pdf' is invoked."
-    :type '(choice (cons string symbol) (cons string (repeat symbol)))
-    :group 'org-export-latex
-    :version "26.1")
+    "LaTeX compilers offered by `org-latex-pdf-process-set'.
+Each maps to the variable holding its `org-latex-pdf-process', or to a
+list of such variables to choose from.")
 
   (defun org-latex-pdf-process-set (compiler)
+    "Export to PDF with COMPILER, and the process chosen for it."
     (interactive
      (list (completing-read "Compiler: " org-latex-pdf-engines)))
     (if (member compiler org-latex-compilers)
@@ -294,9 +286,9 @@
         TeX-parse-self t
         LaTeX-babel-hyphen nil  ; Disable language-specific hyphen insertion.
         )
-  (add-hook 'LaTeX-mode-hook 'reftex-mode)
+  (add-hook 'LaTeX-mode-hook #'reftex-mode)
   ;; Isearch searches every file of a multi-file document, not only this one.
-  (add-hook 'TeX-mode-hook (lambda () (reftex-isearch-minor-mode)))
+  (add-hook 'TeX-mode-hook #'reftex-isearch-minor-mode)
   )
 
 ;;;; ref

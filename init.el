@@ -814,7 +814,7 @@
   ;; Corfu in every buffer; M-i completes at point.
   :init
   (global-corfu-mode)
-  (global-set-key (kbd "M-i") #'completion-at-point))
+  (keymap-global-set "M-i" #'completion-at-point))
 
 ;;;; Indent
 
