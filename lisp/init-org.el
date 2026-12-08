@@ -193,6 +193,10 @@
   (defvar org-latex-minted-from-org-p t
     "Non-nil when minted is in `org-latex-packages-alist'.
 It then takes its options from `org-latex-minted-options'.")
+  ;; Source blocks are exported with minted (see above), but Org does not
+  ;; load the package itself: add it. `org-latex-toggle-minted-from-org'
+  ;; takes it out and puts it back.
+  (add-to-list 'org-latex-packages-alist '("newfloat" "minted") t)
 
   (defun org-latex-toggle-minted-from-org ()
     "Toggle `org-latex-minted-from-org-p'."
