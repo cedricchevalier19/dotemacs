@@ -92,12 +92,6 @@
   (setq auto-save-file-name-transforms
         `((".*" ,(no-littering-expand-var-file-name "auto-save/") t))))
 
-;; `load-prefer-newer' is set in early-init.el.
-;;;; auto compile
-(use-package auto-compile
-  :init
-  (auto-compile-on-load-mode))
-
 ;; Hide noisy minor-mode lighters with the Emacs 31 built-in instead of the
 ;; `diminish' package: they are collapsed into a single indicator.
 (setq mode-line-collapse-minor-modes
