@@ -295,7 +295,7 @@
         LaTeX-babel-hyphen nil  ; Disable language-specific hyphen insertion.
         )
   (add-hook 'LaTeX-mode-hook 'reftex-mode)
-  ;; Add standard Sweave file extensions to the list of files recognized  by AuCTeX.
+  ;; Isearch searches every file of a multi-file document, not only this one.
   (add-hook 'TeX-mode-hook (lambda () (reftex-isearch-minor-mode)))
   )
 
