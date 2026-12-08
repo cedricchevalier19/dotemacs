@@ -92,16 +92,10 @@
   (setq auto-save-file-name-transforms
         `((".*" ,(no-littering-expand-var-file-name "auto-save/") t))))
 
-;; `load-prefer-newer' is set in early-init.el.
-;;;; auto compile
-(use-package auto-compile
-  :init
-  (auto-compile-on-load-mode))
-
 ;; Hide noisy minor-mode lighters with the Emacs 31 built-in instead of the
 ;; `diminish' package: they are collapsed into a single indicator.
 (setq mode-line-collapse-minor-modes
-      '(smartparens-mode highlight-parentheses-mode olivetti-mode))
+      '(highlight-parentheses-mode olivetti-mode))
 
 (setq custom-file (expand-file-name "local/custom.el" user-emacs-directory))
 (load custom-file 'noerror 'nomessage)
@@ -146,15 +140,14 @@
 ;;; Programming
 
 ;;;; Formatting
+;; Formats on save with the usual tool for each language (clang-format for
+;; C and C++, ...). M-x apheleia-format-buffer formats without saving.
 (use-package apheleia
   :config
   ;; Python: sort imports and format with ruff instead of black.
   (dolist (mode '(python-mode python-ts-mode))
     (setf (alist-get mode apheleia-mode-alist) '(ruff-isort ruff)))
   (apheleia-global-mode +1))
-
-(use-package clang-format
-  :defer t)
 
 ;;;; Documentation
 (use-package devdocs
@@ -437,25 +430,23 @@
 ;; From https://www.bytedude.com/setting-up-rust-support-in-emacs/
 (defun my/rust-eglot-tweaks ()
   "Quieter eglot in Rust buffers only."
-  (when (derived-mode-p 'rust-mode 'rustic-mode)
+  (when (derived-mode-p 'rust-mode)
     ;; Prevent automatic syntax checking, which was causing lags and stutters.
     (setq-local eglot-send-changes-idle-time (* 60 60))
     ;; Disable the doc popups in the minibuffer.
     (eldoc-mode -1)))
 
-(use-package rustic
-  :defer t
-  :custom
-  ;; eglot seems to be the best option right now.
-  (rustic-lsp-client 'eglot)
-  ;; `rust-analyzer' is found on `exec-path' (rustup puts it in ~/.cargo/bin).
+;; rust-mode with eglot, which starts `rust-analyzer' (found on `exec-path':
+;; rustup puts it in ~/.cargo/bin). Cargo commands are under C-c C-c:
+;; C-u build, C-k check, C-t test, C-r run, C-l clippy.
+(use-package rust-mode
+  :hook (rust-mode . eglot-ensure)
   :config
   (add-hook 'eglot-managed-mode-hook #'my/rust-eglot-tweaks))
 
 ;;;; Parentheses
-(use-package smartparens
-  :config
-  (smartparens-global-mode))
+;; Typing an opening bracket or quote inserts its closing one.
+(electric-pair-mode)
 
 (use-package highlight-parentheses
   :config (global-highlight-parentheses-mode))
@@ -474,9 +465,8 @@
 ;;; Interface
 
 ;;;; Theme
-(use-package twilight-bright-theme
-  :config
-  (load-theme 'twilight-bright t))
+;; Built in (Emacs 28 and later), light, and designed for legible contrast.
+(load-theme 'modus-operandi t)
 
 ;;;; Fonts
 ;; Only applied when the font is installed.
@@ -506,8 +496,11 @@
 (use-package which-key
   :hook (after-init . which-key-mode))
 
-;;;; Regular expressions
-(use-package visual-regexp-steroids
+;;;; Search and replace
+;; M-x visual-replace (or visual-replace-regexp): edit the text and its
+;; replacement together, with a live preview of the matches; TAB switches
+;; between the two. `visual-replace-global-mode' would put it on M-%.
+(use-package visual-replace
   :defer t)
 
 ;;;; Casual
@@ -817,20 +810,6 @@
   (keymap-global-set "M-i" #'completion-at-point))
 
 ;;;; Indent
-
-;;;;; Indent
-(use-package indent-tools
-  :bind (("C-c >" . indent-tools-hydra/body))
-  :config
-  ;; The hydra calls helm-imenu and undo-tree-undo, which are not installed.
-  ;; `eval' delays expanding `defhydra+' until indent-tools is loaded: the
-  ;; macro needs the hydra's definition, and when hydra is already loaded
-  ;; (e.g. right after installing packages) loading init.el would otherwise
-  ;; expand it eagerly and fail.
-  (eval '(defhydra+ indent-tools-hydra ()
-           ("i" consult-imenu)
-           ("_" undo))
-        t))
 
 ;;;;; editor config
 (use-package editorconfig

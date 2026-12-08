@@ -28,9 +28,9 @@
 ;; Prefer newer source over stale byte-code.
 (setq load-prefer-newer t)
 
-;; Third-party packages emit compiler warnings (e.g. indent-tools refers to
-;; helm-imenu and undo-tree-undo) when natively compiled on first load:
-;; log them in *Warnings* without popping that buffer up.
+;; Third-party packages emit compiler warnings (obsolete macros, missing
+;; optional dependencies) when natively compiled on first load: log them in
+;; *Warnings* without popping that buffer up.
 (setq native-comp-async-report-warnings-errors 'silent)
 
 ;; Larger reads from subprocesses (LSP servers send big JSON payloads).

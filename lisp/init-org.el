@@ -359,10 +359,5 @@ list of such variables to choose from.")
   :bind (:map org-mode-map
               ("C-M-y" . org-rich-yank)))
 
-;;;; Zotero
-;; Follow http://www.mkbehr.com/posts/a-research-workflow-with-zotero-and-org-mode/
-(use-package zotxt
-  :defer t)
-
 (provide 'init-org)
 ;;; init-org.el ends here

@@ -20,7 +20,7 @@
 (dolist (mode '(which-key-mode vertico-mode marginalia-mode global-corfu-mode
                 savehist-mode repeat-mode delete-selection-mode
                 global-auto-revert-mode save-place-mode global-hl-todo-mode
-                smartparens-global-mode))
+                electric-pair-mode))
   (unless (and (boundp mode) (symbol-value mode))
     (push (format "%s is off" mode) check-failures)))
 
