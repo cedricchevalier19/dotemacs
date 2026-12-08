@@ -189,24 +189,24 @@
 	  ("breaklines" "true")
 	  ("fontsize" "\\tiny")))
   (setq org-latex-compiler "xelatex")
-  (defvar org-latex-minted-from-org-p t
+  (defvar my/org-latex-minted-p t
     "Non-nil when minted is in `org-latex-packages-alist'.
 It then takes its options from `org-latex-minted-options'.")
   ;; Source blocks are exported with minted (see above), but Org does not
-  ;; load the package itself: add it. `org-latex-toggle-minted-from-org'
+  ;; load the package itself: add it. `my/org-latex-toggle-minted'
   ;; takes it out and puts it back.
   (add-to-list 'org-latex-packages-alist '("newfloat" "minted") t)
 
-  (defun org-latex-toggle-minted-from-org ()
-    "Toggle `org-latex-minted-from-org-p'."
+  (defun my/org-latex-toggle-minted ()
+    "Toggle `my/org-latex-minted-p'."
     (interactive)
     (setq org-latex-packages-alist
-          (if org-latex-minted-from-org-p
+          (if my/org-latex-minted-p
               (seq-remove (lambda (pkg) (equal (cadr pkg) "minted"))
                           org-latex-packages-alist)
             (append org-latex-packages-alist '(("newfloat" "minted")))))
-    (setq org-latex-minted-from-org-p (not org-latex-minted-from-org-p))
-    (message "org minted %s" (if org-latex-minted-from-org-p
+    (setq my/org-latex-minted-p (not my/org-latex-minted-p))
+    (message "org minted %s" (if my/org-latex-minted-p
                                  "enabled" "disabled")))
   ;; Latex process
   (defvar oxl-process-bibtex
@@ -218,20 +218,20 @@ It then takes its options from `org-latex-minted-options'.")
   (defvar oxl-process-lualatex
     '("latexmk -pdf -synctex=1 -shell-escape -lualatex -f %f"))
 
-  (defvar org-latex-pdf-engines
+  (defvar my/org-latex-pdf-engines
     '(("lualatex" . oxl-process-lualatex)
       ("xelatex" . oxl-process-xelatex)
       ("pdflatex" . (oxl-process-bibtex oxl-process-biber)))
-    "LaTeX compilers offered by `org-latex-pdf-process-set'.
+    "LaTeX compilers offered by `my/org-latex-pdf-process-set'.
 Each maps to the variable holding its `org-latex-pdf-process', or to a
 list of such variables to choose from.")
 
-  (defun org-latex-pdf-process-set (compiler)
+  (defun my/org-latex-pdf-process-set (compiler)
     "Export to PDF with COMPILER, and the process chosen for it."
     (interactive
-     (list (completing-read "Compiler: " org-latex-pdf-engines)))
+     (list (completing-read "Compiler: " my/org-latex-pdf-engines)))
     (if (member compiler org-latex-compilers)
-        (let ((process (cdr (assoc compiler org-latex-pdf-engines))))
+        (let ((process (cdr (assoc compiler my/org-latex-pdf-engines))))
           (setq org-latex-pdf-process (symbol-value
                                        (if (listp process)
                                            (intern (completing-read "Process:" process))
