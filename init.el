@@ -823,6 +823,13 @@
   :ensure nil
   ;; Completion styles for eglot are set with orderless above.
   :hook ((c-mode c++-mode c-ts-mode c++-ts-mode) . eglot-ensure)
+  ;; In buffers eglot manages: rename, code actions (fixes, refactorings),
+  ;; format, go to the implementations.
+  :bind (:map eglot-mode-map
+              ("C-c e r" . eglot-rename)
+              ("C-c e a" . eglot-code-actions)
+              ("C-c e f" . eglot-format)
+              ("C-c e i" . eglot-find-implementation))
   :init
   ;; Language servers installed by lsp-servers.sh
   (add-to-list 'exec-path (expand-file-name "~/opt/lsp-tools/bin")))
